@@ -240,6 +240,7 @@ drv_morse_init_device_config() {
 	config_add_string tx_burst
 	config_add_int frag rts
 	config_add_int op_class
+	config_add_string ack_timeout_adjust
 	config_add_int txpower
 	config_add_int s1g_chanbw
 	config_add_boolean svt_restricted_mode
@@ -450,10 +451,11 @@ morse_set_chan_test_freq() {
 }
 
 drv_morse_setup() {
+	local ack_timeout_adjust
 	morse_band_override
 	json_select config
 	json_get_vars \
-		phy macaddr path \
+		ack_timeout_adjust phy macaddr path \
 		svt_restricted_mode \
 		txpower \
 		frag rts htmode \
@@ -634,6 +636,10 @@ drv_morse_setup() {
 	# (since they won't be used).
 	if [ -n "$ifnames" ]; then
 		ifname="${ifnames%% *}"
+
+		if ! morse_cli -i "$ifname" set ack_timeout_adjust "${ack_timeout_adjust:-150}"; then
+			echo "Failed to set ACK timeout adjustment on $ifname" >&2
+		fi
 
 		if [ "$ampdu" = 1 ]; then
 			morse_cli -i $ifname ampdu enable
