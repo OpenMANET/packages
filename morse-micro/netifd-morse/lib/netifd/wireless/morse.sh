@@ -648,7 +648,7 @@ drv_morse_setup() {
 	if [ -n "$ifnames" ]; then
 		ifname="${ifnames%% *}"
 
-		if ! morse_cli -i "$ifname" set ack_timeout_adjust "${ack_timeout_adjust:-64}"; then
+		if ! morse_cli -i "$ifname" set ack_timeout_adjust "${ack_timeout_adjust:-100}"; then
 			echo "Failed to set ACK timeout adjustment on $ifname" >&2
 		fi
 
