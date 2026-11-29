@@ -1,7 +1,8 @@
 #!/bin/sh /etc/rc.common
 START=21
 
-USE_PROCD=1
+# This boot hook has no procd service. Its GPIO holders outlive the hook
+# and would inherit the procd lock if the hook used the procd wrapper.
 NAME=init-gps-device
 
 # WM1302 Pi HAT + Quectel L76K(B)
@@ -11,18 +12,16 @@ DT_PATH=/proc/device-tree
 HAT_DT_PATH=$DT_PATH/hat
 
 boot() {
-    device=$(get_gpsd_device)
-    if [ $? -ne 0 ] || [ -z "$device" ]; then
-        logger -t "$NAME" "WARNING: GPS device not configured in /etc/config/gpsd"
-        device=""
-    else
-        logger -t "$NAME" "GPS device: $device"
-    fi
-
     local board enabled
     board=$(uci -q get gpsd.core.board)
     enabled=$(uci -q get gpsd.core.enabled)
     [ "$enabled" != "0" ] || return 0
+    device=$(get_gpsd_device)
+    if [ $? -ne 0 ] || [ -z "$device" ]; then
+        logger -t "$NAME" "GPS UART unavailable; GPIO setup skipped"
+        return 0
+    fi
+    logger -t "$NAME" "GPS device: $device"
     # Raven has its own GPIO initialization; other SoCs use their own BSP.
     if ! supported_pi; then
         logger -t "$NAME" "GPS GPIO setup skipped: not a supported non-Raven Raspberry Pi"
@@ -48,8 +47,10 @@ boot() {
             return 1
             ;;
     esac
-    [ "$device" = "/dev/ttyAMA0" ] || {
-        logger -t "$NAME" "ERROR: WM1302 requires gpsd.core.device=/dev/ttyAMA0"
+    [ "$device" = "/dev/ttyAMA0" ] ||
+    { [ -x /usr/libexec/openmanet-gps-device ] &&
+      [ "$device" = "$(/usr/libexec/openmanet-gps-device auto)" ]; } || {
+        logger -t "$NAME" "ERROR: WM1302 requires the GPIO14/15 header UART"
         return 1
     }
     logger -t "$NAME" "GPS carrier: $board (Seeed wiring)"
@@ -101,7 +102,9 @@ set_gpio_persistent() {
     # -c gpiochip0: specify the chip (GPIOs 0-57 are on gpiochip0)
     # -C: set consumer name for identification in gpioinfo
     # -z: daemonize to keep GPIO state after exit (no & needed)
-    if ! gpioset -c gpiochip0 -C "gps-wm1302" -z "${gpio}=${value}"; then
+    # A daemonized holder must not retain rc.common's procd service lock.
+    # Otherwise even `gpsboard.init enabled` (and sysupgrade backups) block.
+    if ! gpioset -c gpiochip0 -C "gps-wm1302" -z "${gpio}=${value}" 1000>&-; then
         logger -t "$NAME" "ERROR: could not request GPIO${gpio}=${value}"
         return 1
     fi
@@ -132,6 +135,10 @@ release_gpio() {
 get_gpsd_device() {
     local device
     device=$(uci -q get gpsd.core.device)
+    if [ -x /usr/libexec/openmanet-gps-device ]; then
+        /usr/libexec/openmanet-gps-device "$device"
+        return $?
+    fi
     if [ -n "$device" ]; then
         echo "$device"
         return 0
