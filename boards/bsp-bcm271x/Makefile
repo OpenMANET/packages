@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-bcm271x
-PKG_RELEASE=20
+PKG_RELEASE=21
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2

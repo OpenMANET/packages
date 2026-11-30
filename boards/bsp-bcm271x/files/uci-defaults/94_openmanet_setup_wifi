@@ -11,6 +11,7 @@ esac
 
 # The settings archive is still present while UCI defaults run.
 [ -f /sysupgrade.tgz ] && exit 0
+[ -f /tmp/openmanet-restored-wireless ] && exit 0
 
 find_onboard_radio() {
 	local radio="$1"
