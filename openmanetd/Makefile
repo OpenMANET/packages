@@ -6,10 +6,9 @@ PKG_VERSION:=main
 PKG_RELEASE:=15
 
 PKG_SOURCE_PROTO:=git
-PKG_SOURCE_URL:=ssh://git@github.com/OpenMANET/openmanetd.git
+PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd
 PKG_SOURCE_VERSION:=4c8d8acb6c1e99f735c8fbfa99f1d5a352370201
-PKG_SOURCE:=openmanetd-$(PKG_SOURCE_VERSION).tar.zst
-PKG_HASH:=skip
+PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION).tar.zst
 PKG_MIRROR_HASH:=skip
 
 PKG_LICENSE:=MIT
@@ -56,7 +55,7 @@ endef
 
 define Build/Configure
 	# Compile Alfred Bindings
-	$(MAKE) -C $(PKG_BUILD_DIR)/internal/alfred/alfred CC="$(TARGET_CC)"
+	$(MAKE) -C $(PKG_BUILD_DIR)/internal/alfred/alfred
 
 	$(call GoPackage/Build/Configure,$(1))
 	$(call Build/Configure/Default,$(1))
@@ -68,7 +67,6 @@ MAKE_FLAGS += \
 
 define Package/openmanetd/conffiles
 /etc/openmanetd/
-/etc/config/openmanetd
 endef
 
 define Package/openmanetd/install

@@ -38,7 +38,7 @@ endef
 define Package/mm8108-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/morse
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/firmware/mm8108b2-rl.bin $(1)/lib/firmware/morse
-	$(INSTALL_DATA) ./files/bcf_mm8108_m20_us.bin $(1)/lib/firmware/morse
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/bcf/morsemicro/bcf_mm8108_m20_us.bin $(1)/lib/firmware/morse
 	ln -s bcf_mm8108_m20_us.bin $(1)/lib/firmware/morse/bcf_boardtype_0808.bin
 	# Use the M20-US BCF from the pinned 2.2 firmware release.
 	# Generic BCFs remain owned by the pinned morse-board-config package.
