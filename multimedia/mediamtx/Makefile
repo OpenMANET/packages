@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mediamtx
 PKG_VERSION:=1.4.0
-PKG_RELEASE:=7
+PKG_RELEASE:=8
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/bluenviron/mediamtx/tar.gz/v$(PKG_VERSION)?
@@ -27,7 +27,7 @@ define Package/mediamtx
   CATEGORY:=Multimedia
   TITLE:=MediaMTX
   URL:=https://github.com/bluenviron/mediamtx
-  DEPENDS=$(GO_ARCH_DEPENDS) +PACKAGE_libcamera:libcamera +PACKAGE_libcamera:libfreetype +PACKAGE_libcamera&&BUILD_PATENTED:libx264 $(INTL_DEPENDS)
+  DEPENDS=$(GO_ARCH_DEPENDS) +videorate +PACKAGE_libcamera:libcamera +PACKAGE_libcamera:libfreetype +PACKAGE_libcamera&&BUILD_PATENTED:libx264 $(INTL_DEPENDS)
   MENU:=1
 endef
 
@@ -53,8 +53,6 @@ endif
 define Build/Prepare
 	$(call Build/Prepare/Default)
 	$(CP) $(CURDIR)/files/srt_push.go $(PKG_BUILD_DIR)/
-	$(INSTALL_DIR) $(PKG_BUILD_DIR)/cmd
-	$(CP) $(CURDIR)/files/openmanet-videorate $(PKG_BUILD_DIR)/cmd/
 endef
 
 define Package/mediamtx/conffiles
@@ -64,6 +62,7 @@ endef
 
 define Package/mediamtx/install
 	$(call GoPackage/Package/Install/Bin,$(1))
+	$(LN) videorate $(1)/usr/bin/openmanet-videorate
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) $(CURDIR)/files/mediamtx.init $(1)/etc/init.d/mediamtx
 
