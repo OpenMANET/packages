@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-common
-PKG_RELEASE=6
+PKG_RELEASE=7
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2
@@ -28,6 +28,9 @@ define Build/Compile
 endef
 
 define Package/bsp-common/install
+	$(INSTALL_DIR) $(1)/lib/preinit/
+	$(INSTALL_DATA) ./files/preinit/* $(1)/lib/preinit/
+
 	$(INSTALL_DIR) $(1)/etc/uci-defaults/
 	$(CP) ./files/uci-defaults/* $(1)/etc/uci-defaults/
 
