@@ -2,13 +2,14 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mediamtx
 PKG_VERSION:=1.4.0
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/bluenviron/mediamtx/tar.gz/v$(PKG_VERSION)?
 PKG_HASH:=8360d5e0337df599efb7a4200956caf59870965019140f976aba53673e81dc50
 
 PKG_BUILD_DEPENDS:=golang/host
+PKG_CONFIG_DEPENDS:=CONFIG_BUILD_PATENTED CONFIG_PACKAGE_libcamera
 PKG_BUILD_PARALLEL:=1
 PKG_BUILD_FLAGS:=no-mips16
 
@@ -71,7 +72,7 @@ define Package/mediamtx/install
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) $(CURDIR)/files/mediamtx.config $(1)/etc/config/mediamtx
 	$(INSTALL_CONF) $(CURDIR)/files/openmanet_video.config $(1)/etc/config/openmanet_video
-	$(if $(and $(CONFIG_PACKAGE_libcamera),$(CONFIG_BUILD_PATENTED)),$(INSTALL_DIR) $(1)/usr/share/mediamtx; touch $(1)/usr/share/mediamtx/software-h264)
+	$(if $(and $(CONFIG_PACKAGE_libcamera),$(CONFIG_BUILD_PATENTED)),$(INSTALL_DIR) $(1)/usr/share/mediamtx; $(INSTALL_DATA) $(CURDIR)/files/1440p.yaml $(1)/usr/share/mediamtx/1440p.yaml; touch $(1)/usr/share/mediamtx/software-h264)
 endef
 
 define Package/mediamtx/description
