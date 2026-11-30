@@ -1,0 +1,8 @@
+{
+  "version": 1.0,
+  "target": "bcm2835",
+  "pipeline_handler": {
+    "min_unicam_buffers": 1,
+    "min_total_unicam_buffers": 2
+  }
+}
