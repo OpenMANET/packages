@@ -3,11 +3,11 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=openmanetd
 
 PKG_VERSION:=main
-PKG_RELEASE:=14
+PKG_RELEASE:=15
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=ssh://git@github.com/OpenMANET/openmanetd.git
-PKG_SOURCE_VERSION:=e330b9ecb831ef678244f55edb69a840a7105783
+PKG_SOURCE_VERSION:=4c8d8acb6c1e99f735c8fbfa99f1d5a352370201
 PKG_SOURCE:=openmanetd-$(PKG_SOURCE_VERSION).tar.zst
 PKG_HASH:=skip
 PKG_MIRROR_HASH:=skip
