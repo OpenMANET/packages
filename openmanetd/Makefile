@@ -2,13 +2,14 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanetd
 
-PKG_VERSION:=1.4.0
-PKG_RELEASE:=1
+PKG_VERSION:=main
+PKG_RELEASE:=19
 
 PKG_SOURCE_PROTO:=git
-PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd
+PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd.git
 PKG_SOURCE_VERSION:=main
-PKG_HASH:=skip
+PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)-r$(PKG_RELEASE).tar.zst
+PKG_MIRROR_HASH:=skip
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Corey Wagehoft
@@ -54,7 +55,7 @@ endef
 
 define Build/Configure
 	# Compile Alfred Bindings
-	$(MAKE) -C $(PKG_BUILD_DIR)/internal/alfred/alfred
+	$(MAKE) -C $(PKG_BUILD_DIR)/internal/alfred/alfred CC="$(TARGET_CC)"
 
 	$(call GoPackage/Build/Configure,$(1))
 	$(call Build/Configure/Default,$(1))
@@ -66,6 +67,7 @@ MAKE_FLAGS += \
 
 define Package/openmanetd/conffiles
 /etc/openmanetd/
+/etc/config/openmanetd
 endef
 
 define Package/openmanetd/install
@@ -83,6 +85,8 @@ define Package/openmanetd/install
 	$(INSTALL_CONF) $(CURDIR)/files/openmanetd.config $(1)/etc/config/openmanetd
 	$(INSTALL_DIR) $(1)/etc/init.d/
 	$(INSTALL_BIN) $(CURDIR)/files/openmanetd.init $(1)/etc/init.d/openmanetd
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) $(CURDIR)/files/95-openmanet-video-options $(1)/etc/uci-defaults/95-openmanet-video-options
 	$(INSTALL_DIR) $(1)/etc/sysctl.d/
 	$(INSTALL_DATA) $(CURDIR)/files/20-openmanetd-net.conf $(1)/etc/sysctl.d/20-openmanetd-net.conf
 endef
