@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=videorate
 PKG_VERSION:=0.1.1
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://github.com/OpenMANET/videorate/releases/download/v$(PKG_VERSION)/
@@ -24,7 +24,7 @@ define Package/videorate
   CATEGORY:=Multimedia
   TITLE:=Adaptive video bitrate for wireless links
   URL:=https://github.com/OpenMANET/videorate
-  DEPENDS:=$(GO_ARCH_DEPENDS) +iw
+  DEPENDS:=$(GO_ARCH_DEPENDS) +iw +ip +batctl-full
 endef
 
 define Package/videorate/description
