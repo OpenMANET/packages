@@ -3,7 +3,7 @@
 . /lib/functions.sh
 
 case "$(board_name)" in
-	bcm2710,mm6108-spi|bcm2710,mm6108-sdio|\
+	bcm2710,mm6108-spi|bcm2710,mm6108-sdio|bcm2710,mm8108-usb|\
 	bcm2711,mm6108-spi|bcm2711,mm6108-sdio|bcm2711,mm8108-usb)
 		;;
 	*) exit 0 ;;
