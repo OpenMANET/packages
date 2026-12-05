@@ -28,7 +28,7 @@ boot
 
 
 class GPSBoardTests(unittest.TestCase):
-    def run_boot(self, compatible, profile, *, hat=False, marker=False,
+    def run_boot(self, compatible, profile, *, hat=False, marker=False, sdio_node=False,
                  board='auto', enabled='1', device='/dev/ttyAMA0', dt_board=None, init_status=0):
         with tempfile.TemporaryDirectory() as directory:
             dt = Path(directory)
@@ -42,6 +42,8 @@ class GPSBoardTests(unittest.TestCase):
             if marker:
                 (dt / 'soc/spi/radio').mkdir(parents=True)
                 (dt / 'soc/spi/radio/openmanet,wm6108-reset').touch()
+            if sdio_node:
+                (dt / 'soc/mmc@7e300000/mm6108_sdio@0').mkdir(parents=True)
             return subprocess.run(['/bin/sh', '-c', BOOT, 'test', str(SCRIPT), str(dt)],
                                   env={**os.environ, 'PROFILE': profile, 'BOARD': board,
                                        'ENABLED': enabled, 'DEVICE': device, 'INIT_STATUS': str(init_status)},
@@ -51,11 +53,14 @@ class GPSBoardTests(unittest.TestCase):
         cases = [
             ('Pi4 USB', 'raspberrypi,4-model-b', 'bcm2711,mm8108-usb', False, False, True),
             ('CM4 USB', 'raspberrypi,4-compute-module', 'bcm2711,mm8108-usb', False, False, True),
-            ('Pi4 SDIO', 'raspberrypi,4-model-b', 'bcm2711,mm6108-sdio', False, False, True),
+            # SDIO profiles: GPIO25 is DAT1 of the radio's SDIO bus.
+            ('Pi4 SDIO', 'raspberrypi,4-model-b', 'bcm2711,mm6108-sdio', False, False, False),
+            ('CM4 SDIO', 'raspberrypi,4-compute-module', 'bcm2711,mm6108-sdio', False, False, False),
             ('CM4 SPI', 'raspberrypi,4-compute-module', 'bcm2711,mm6108-spi', False, False, True),
             ('Pi3 SPI', 'raspberrypi,3-model-b', 'bcm2710,mm6108-spi', False, False, True),
             ('SPI DT marker', 'raspberrypi,3-model-b', 'raspberrypi,3-model-b', False, True, True),
-            ('Pi3 Seeed HAT', 'raspberrypi,3-model-b', 'bcm2710,mm6108-sdio', True, False, True),
+            ('Pi3 Seeed HAT', 'raspberrypi,3-model-b', 'bcm2710,mm8108-usb', True, False, True),
+            ('Pi3 Seeed HAT on SDIO', 'raspberrypi,3-model-b', 'bcm2710,mm6108-sdio', True, False, False),
             ('Pi3 no carrier', 'raspberrypi,3-model-b', 'bcm2710,mm6108-sdio', False, False, False),
             ('Raven', 'raspberrypi,4-compute-module', 'bcm2711,raven', False, False, False),
             ('Raven HAT and SPI', 'raspberrypi,4-compute-module', 'bcm2711,raven', True, True, False),
@@ -112,6 +117,31 @@ class GPSBoardTests(unittest.TestCase):
         result = self.run_boot('raspberrypi,4-compute-module', 'bcm2711,mm8108-usb',
                                init_status=1)
         self.assertEqual(result.returncode, 1)
+
+    def test_sdio_radio_keeps_gpio25(self):
+        # Neither the profile name, a Seeed EEPROM nor the Pi 4/CM4 fallback
+        # may claim GPIO25 while an SDIO radio uses it as DAT1.
+        for name, compatible, profile, sdio_node in [
+            ('CM4 SDIO profile', 'raspberrypi,4-compute-module', 'bcm2711,mm6108-sdio', False),
+            ('Pi4 SDIO profile', 'raspberrypi,4-model-b', 'bcm2711,mm6108-sdio', False),
+            ('SDIO radio DT node', 'raspberrypi,4-compute-module', 'raspberrypi,4-compute-module', True),
+        ]:
+            with self.subTest(name=name):
+                result = self.run_boot(compatible, profile, hat=True, sdio_node=sdio_node)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn('GPIO_INITIALIZED', result.stdout)
+                self.assertIn('DAT1', result.stdout)
+
+    def test_explicit_wm1302_refuses_sdio_radio(self):
+        result = self.run_boot('raspberrypi,4-compute-module', 'bcm2711,mm6108-sdio', board='wm1302')
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('GPIO_INITIALIZED', result.stdout)
+        self.assertIn('gpsd.core.board=none', result.stdout)
+
+    def test_none_on_sdio_is_quiet(self):
+        result = self.run_boot('raspberrypi,4-compute-module', 'bcm2711,mm6108-sdio', board='none')
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn('GPIO_INITIALIZED', result.stdout)
 
     def test_default_stays_auto(self):
         self.assertIn("option board 'auto'", (BSP / 'files/etc/config/gpsd').read_text())
