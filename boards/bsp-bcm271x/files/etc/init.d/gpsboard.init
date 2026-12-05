@@ -29,6 +29,12 @@ boot() {
     fi
     case "$board" in
         auto|"")
+            # An SDIO radio owns GPIO22-27, so no Seeed GPS can be wired
+            # to GPIO25 beside it, whatever the board or HAT EEPROM says.
+            if sdio_profile; then
+                logger -t "$NAME" "GPS GPIO setup skipped: GPIO${GPIO_RST} is DAT1 of the SDIO radio's bus"
+                return 0
+            fi
             # Supported SPI profiles and non-Raven Pi 4/CM4 carriers assume
             # Seeed wiring even when the HAT has no programmed EEPROM.
             if ! detect_wm1302 && ! spi_profile && ! pi4_or_cm4; then
@@ -37,7 +43,12 @@ boot() {
             fi
             board=wm1302
             ;;
-        wm1302) ;;
+        wm1302)
+            if sdio_profile; then
+                logger -t "$NAME" "ERROR: WM1302 GPS_RST (GPIO${GPIO_RST}) is DAT1 of the SDIO radio's bus; set gpsd.core.board=none"
+                return 1
+            fi
+            ;;
         none)
             logger -t "$NAME" "GPS GPIO initialization disabled (gpsd.core.board=$board)"
             return 0
@@ -83,6 +94,18 @@ spi_profile() {
     # The firmware's SPI overlay supplies this marker, including when the
     # radio has not probed yet. A USB or SDIO profile does not supply it.
     find "$DT_PATH" -name openmanet,wm6108-reset -print -quit 2>/dev/null | grep -q .
+}
+
+# SDIO profiles run the radio's SDIO bus on GPIO22-27 (ALT3): CLK, CMD and
+# DAT0-3, with GPIO25 as DAT1. Holding GPIO25 low as the GPS reset stalls the
+# bus, and the radio drops off it seconds after its firmware loads.
+sdio_profile() {
+    case "$(board_name)" in
+        bcm2710,mm*-sdio|bcm2711,mm*-sdio|bcm2712,mm*-sdio|morse,*-sdio) return 0;;
+    esac
+    # The mm_wlan overlay puts the radio node under the SDIO host, including
+    # when the radio has not probed yet. A USB or SPI profile does not.
+    find "$DT_PATH" -name 'mm*_sdio@*' -print -quit 2>/dev/null | grep -q .
 }
 
 # EEPROM identity remains sufficient on other supported Raspberry Pi profiles.
