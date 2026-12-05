@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=hostapd_s1g
-PKG_RELEASE=6
+PKG_RELEASE=7
 
 PKG_VERSION:=mm8108-2.0.0
 

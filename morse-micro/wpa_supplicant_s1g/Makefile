@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wpa_supplicant_s1g
-PKG_RELEASE=3
+PKG_RELEASE=4
 
 PKG_VERSION:=mm8108-2.0.0
 
