@@ -525,8 +525,23 @@ drv_morse_setup() {
 		return 1
 	fi
 
-	# Driver 2.2 includes dot11ah in morse.ko.
 	local driver_mod_params="$MOD_PARAMS $DOT11AH_MOD_PARAMS"
+	local dot11ah_config="/etc/modules.d/50-dot11ah"
+	if [ "$morse_module" = "mm6108_sdio" ]; then
+		# The 1.8.1 driver uses a separate dot11ah module.
+		driver_mod_params="$MOD_PARAMS"
+		[ -f "$dot11ah_config" ] || return 1
+		if change_module_parameters dot11ah "$dot11ah_config" "$DOT11AH_MOD_PARAMS" || ! is_module_loaded dot11ah; then
+			if is_module_loaded "$morse_module"; then
+				rmmod "$morse_module" || return 1
+			fi
+			if is_module_loaded dot11ah; then
+				rmmod dot11ah || return 1
+			fi
+			/sbin/kmodloader "$dot11ah_config" || return 1
+		fi
+	fi
+
 	local inserted_module=0
 
 	if change_module_parameters "$morse_module" "$morse_module_config_file" "$driver_mod_params" || ! is_module_loaded "$morse_module"; then
