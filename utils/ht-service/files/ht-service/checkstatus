@@ -6,11 +6,11 @@ color="b"
 lastcolor="b"
 
 config_time=0
-last_target=$(uci get system.@system[0].target)
+last_target=$(uci -q get system.@system[0].target)
 
 while true
 do
-  applied=$(uci get system.@system[0].applied)
+  applied=$(uci -q get system.@system[0].applied)
   if [ "$applied" = "1" ]
   then
         uci set system.@system[0].applied='0'
@@ -21,10 +21,10 @@ do
 #	/morse/scripts/chipreset.sh
 	sleep 2
 #	/etc/init.d/dnsmasq restart
-	halowmode=$(uci get wireless.default_radio1.mode)
+	halowmode=$(uci -q get wireless.default_radio1.mode)
 	if [ "$halowmode" = "mesh" ]
 	then
-		smart_enable=$(uci get smart_manager.radio1_dcs.enabled)
+		smart_enable=$(uci -q get smart_manager.radio1_dcs.enabled)
 		if [ "$smart_enable" = "1" ]
 		then
 			uci set smart_manager.radio1_dcs.enabled_bak=$smart_enable
@@ -32,7 +32,7 @@ do
 			uci commit smart_manager
 		fi
 	else
-		smart_enable=$(uci get smart_manager.radio1_dcs.enabled_bak)
+		smart_enable=$(uci -q get smart_manager.radio1_dcs.enabled_bak)
 		if [ "$smart_enable" != "" ]
 		then
 			uci set smart_manager.radio1_dcs.enabled=$smart_enable
@@ -48,21 +48,21 @@ do
   keystatus=$(cat /tmp/keystatus)
   while [ "$keystatus" = "1" ]
   do
-    sleep 0.3
+    sleep 1
     keystatus=$(cat /tmp/keystatus)
   done
-  halowmode=$(uci get wireless.default_radio1.mode)
-  config_mode=$(uci get system.@system[0].config)
+  halowmode=$(uci -q get wireless.default_radio1.mode)
+  config_mode=$(uci -q get system.@system[0].config)
   if [ "$config_mode" = "1" ]
   then
     halowmode="none"
   fi
 
-  target=$(uci get system.@system[0].target)
+  target=$(uci -q get system.@system[0].target)
 
   if [ "$halowmode" = "mesh" ]
   then
-    gateway=$(uci get mesh11sd.mesh_params.mesh_gate_announcements)
+    gateway=$(uci -q get mesh11sd.mesh_params.mesh_gate_announcements)
   fi
   
   if [ "$halowmode" = "ap" ] && [ "$target" = "eth" ]
@@ -95,9 +95,9 @@ do
         
   case $halowmode in
   "ap")
-    bridge=$(uci get system.@system[0].bridge)
-    dhcp=$(uci get network.lan.proto)
-    wifi_sta_disabled=$(uci get wireless.sta_radio0.disabled)
+    bridge=$(uci -q get system.@system[0].bridge)
+    dhcp=$(uci -q get network.lan.proto)
+    wifi_sta_disabled=$(uci -q get wireless.sta_radio0.disabled)
    
     if [ "$wifi_sta_disabled" = "0" ] #wifi
     then
@@ -106,7 +106,7 @@ do
       if [ "$wifiip" != "" ] && [ "$assoc" != "No station connected" ];then  led_mode="0";fi
     elif [ "$bridge" = "1" ] #bridge
     then
-      proto=$(uci get network.ahwlan.proto)
+      proto=$(uci -q get network.ahwlan.proto)
       if [ "$proto" = "static" ]
       then
         led_mode="0"
@@ -137,9 +137,9 @@ do
       for i in {1..5}
       do
         /ht-service/rgb $color
-        sleep 0.3
+        sleep 1
         /ht-service/rgb n
-        sleep 0.3
+        sleep 1
        done
     fi
   ;;
@@ -163,19 +163,19 @@ do
       for i in {1..5}
       do
         /ht-service/rgb $color
-        sleep 0.3
+        sleep 1
         /ht-service/rgb n
-        sleep 0.3
+        sleep 1
        done
     fi
   ;;
   "mesh")
-    gateway=$(uci get mesh11sd.mesh_params.mesh_gate_announcements)
+    gateway=$(uci -q get mesh11sd.mesh_params.mesh_gate_announcements)
     if [ "$gateway" = "1" ]
     then
-      bridge=$(uci get system.@system[0].bridge)
-      dhcp=$(uci get network.lan.proto)
-      wifi_sta_disabled=$(uci get wireless.sta_radio0.disabled)
+      bridge=$(uci -q get system.@system[0].bridge)
+      dhcp=$(uci -q get network.lan.proto)
+      wifi_sta_disabled=$(uci -q get wireless.sta_radio0.disabled)
    
       if [ "$wifi_sta_disabled" = "0" ] #wifi
       then
@@ -184,7 +184,7 @@ do
         if [ "$wifiip" != "" ] && [ "$assoc" != "No station connected" ];then  led_mode="0";fi
       elif [ "$bridge" = "1" ] #bridge
       then
-        proto=$(uci get network.ahwlan.proto)
+        proto=$(uci -q get network.ahwlan.proto)
         if [ "$proto" = "static" ]
         then
           led_mode="0"
@@ -230,14 +230,14 @@ do
       for i in {1..5}
       do
         /ht-service/rgb $color
-        sleep 0.3
+        sleep 1
         /ht-service/rgb n
-        sleep 0.3
+        sleep 1
        done
     fi
   ;;
   "none")
-    target=$(uci get system.@system[0].target)
+    target=$(uci -q get system.@system[0].target)
     if [ "$target" = "eth" ]
     then
     color="g"
@@ -245,7 +245,7 @@ do
     color="b"
     fi
     /ht-service/rgb y
-    sleep 0.5
+    sleep 1
     res=$(ifconfig |grep phy0-ap0)
     if [ "$res" != "" ]
     then
@@ -257,7 +257,7 @@ do
     if [ "$wlan0_s" != "" ]
     then
           /ht-service/rgb $color
-          sleep 0.5
+          sleep 1
           config_time=0
     elif [ "$config_time" = "35" ]
     then
