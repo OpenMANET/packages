@@ -5,13 +5,13 @@ gpio 530 1
 echo $PIN > /sys/class/gpio/export
 echo in > /sys/class/gpio/gpio$PIN/direction
 
-target=$(uci get system.@system[0].target)
+target=$(uci -q get system.@system[0].target)
 
 #if [ "$target" = "" ]
 #then
 #      uci set network.lan.target='eth'
 #      uci commit network
-#      target=$(uci get network.privlan.target)
+#      target=$(uci -q get network.privlan.target)
 #fi
 echo  $target
 if [ "$target" = "eth" ]
@@ -30,7 +30,7 @@ if [ "$val" = "0" ]
 then
    echo "uesr key down"
    time1=$(expr "$(date +%s%N)")
-   sleep 0.1
+   sleep 1
    /ht-service/rgb r
    echo "1" > /tmp/keystatus
    while [ "$val" = "0" ]
@@ -55,10 +55,10 @@ then
          /ht-service/rgb y
          fi
      else
-         sleep 0.1
+         sleep 1
          /ht-service/rgb r
      fi
-     sleep 0.1
+     sleep 1
      val=$(cat /sys/class/gpio/gpio$PIN/value)
    done
    if [ $diff -gt 7 ];
@@ -73,8 +73,8 @@ then
       echo  /ht-service/config.sh
       /ht-service/config.sh
    else
-      target=$(uci get system.@system[0].target)
-      gateway=$(uci get mesh11sd.mesh_params.mesh_gate_announcements)
+      target=$(uci -q get system.@system[0].target)
+      gateway=$(uci -q get mesh11sd.mesh_params.mesh_gate_announcements)
 
       if [ "$target" = "eth" ]
       then
@@ -87,12 +87,12 @@ then
           echo switch to eth
       fi
       uci commit system
-      target=$(uci get system.@system[0].target)
+      target=$(uci -q get system.@system[0].target)
    fi
    keylongtime="0"
    keylonglongtime="0"
    echo "0" > /tmp/keystatus
 fi
-sleep 0.1
+sleep 1
 done
 

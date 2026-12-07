@@ -1,9 +1,9 @@
 #!/bin/sh
 #/etc/init.d/network stop
 
-ssid=$(uci get system.@system[0].hostname)
+ssid=$(uci -q get system.@system[0].hostname)
 
-ula_prefix=$(uci get network.globals.ula_prefix)
+ula_prefix=$(uci -q get network.globals.ula_prefix)
 cp /etc/config/network.bak /etc/config/network
 cp /etc/config/wireless.bak /etc/config/wireless
 sync
