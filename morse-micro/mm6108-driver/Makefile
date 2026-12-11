@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mm6108-driver
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 PKG_VERSION:=2.2.2
 PKG_LICENSE:=GPLv2
@@ -87,8 +87,8 @@ define Package/mm6108-relay-voice
 endef
 
 define Package/mm6108-relay-voice/description
-	Apply the fixed MCS1 rate with narrow retries and prioritize CS6 on the
-	single-receiver BATMAN multicast relay path.
+	Prioritize CS6 on the single-receiver BATMAN multicast relay path
+	with the driver's adaptive rate control.
 endef
 
 define Package/mm6108-relay-voice/install

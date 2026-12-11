@@ -1,0 +1,26 @@
+alfred: Mark outgoing IPv6 telemetry as background traffic
+
+Set CS1 on the UDP send socket so BATMAN queues discovery and sync
+traffic as background traffic during the relay voice field test.
+
+--- a/netsock.c
++++ b/netsock.c
+@@ -258,6 +258,7 @@
+ 	struct ipv6_mreq mreq;
+ 	struct epoll_event ev;
+ 	struct ifreq ifr;
++	int traffic_class = 8 << 2; /* CS1 DSCP, with ECN bits clear */
+ 	int ret;
+ 
+ 	interface->netsock = -1;
+@@ -269,6 +270,10 @@
+ 		return -1;
+ 	}
+ 
++	if (setsockopt(sock, IPPROTO_IPV6, IPV6_TCLASS, &traffic_class,
++		       sizeof(traffic_class)) < 0)
++		perror("can't mark IPv6 socket as CS1");
++
+ 	sock_mc = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+ 	if (sock_mc  < 0) {
+ 		close(sock);
