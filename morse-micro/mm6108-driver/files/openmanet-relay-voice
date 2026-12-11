@@ -1,0 +1,45 @@
+#!/bin/sh
+# The MM6108 Pi 4 SPI relay benchmark profile.
+set -u
+
+apply_profile() {
+	local filter
+	iw dev wlh0 info 2>/dev/null | grep -q 'type mesh point' || return 1
+	batctl meshif bat0 multicast_mode enabled || return 1
+	batctl meshif bat0 multicast_forceflood disabled || return 1
+
+	if ! tc qdisc show dev wlh0 | grep -q '^qdisc clsact '; then
+		tc qdisc add dev wlh0 clsact || return 1
+	fi
+
+	filter=$(tc filter show dev wlh0 egress protocol 0x4305 pref 49152) || return 1
+	if [ -z "$filter" ]; then
+		# The 12-byte multicast tracker used on the one-receiver path.
+		# Match CS6 on the inner IPv4 packet and restore Wi-Fi voice priority.
+		tc filter add dev wlh0 egress pref 49152 protocol 0x4305 u32 \
+			match u8 0x05 0xff at 0 \
+			match u16 0x000c 0xffff at 4 \
+			match u16 0x0800 0xffff at 30 \
+			match u8 0xc0 0xfc at 33 \
+			action skbedit priority 0:106 || return 1
+	elif ! printf '%s\n' "$filter" | grep -Eq 'skbedit +priority (0)?:106'; then
+		echo "Traffic-control preference 49152 is occupied on wlh0." >&2
+		return 1
+	fi
+}
+
+case "${1:-}" in
+	--watch)
+		while :; do
+			apply_profile >/dev/null 2>&1 || true
+			sleep 5
+		done
+		;;
+	""|--apply)
+		apply_profile
+		;;
+	*)
+		echo "Usage: openmanet-relay-voice [--apply|--watch]" >&2
+		exit 2
+		;;
+esac

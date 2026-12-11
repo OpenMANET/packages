@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mm6108-driver
-PKG_RELEASE:=3
+PKG_RELEASE:=5
 
 PKG_VERSION:=2.2.2
 PKG_LICENSE:=GPLv2
@@ -79,4 +79,23 @@ define Build/Compile
 		modules
 endef
 
+define Package/mm6108-relay-voice
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=MM6108 HaLow voice relay test profile
+  DEPENDS:=+kmod-mm6108 +batctl-full +tc-tiny +iw
+endef
+
+define Package/mm6108-relay-voice/description
+	Prioritize CS6 on the single-receiver BATMAN multicast relay path
+	with the driver's adaptive rate control.
+endef
+
+define Package/mm6108-relay-voice/install
+	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/openmanet-relay-voice $(1)/usr/sbin/openmanet-relay-voice
+	$(INSTALL_BIN) ./files/openmanet-relay-voice.init $(1)/etc/init.d/openmanet-relay-voice
+endef
+
 $(eval $(call KernelPackage,mm6108))
+$(eval $(call BuildPackage,mm6108-relay-voice))
