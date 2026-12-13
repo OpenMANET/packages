@@ -1,0 +1,43 @@
+From: YuanZhe Liu <25031212351@stu.xidian.edu.cn>
+Date: Sun, 22 Nov 2026 00:49:22 +0800
+Subject: [PATCH] wifi: mm81x: report a failed command urb to the caller
+
+mm81x_usb_cmd() waits for the command urb and takes the return value of
+wait_event_interruptible_timeout() as the command result. The completion
+callback stores the urb status in musb->errors, but the wait only tells
+whether the callback ran, not whether the transfer succeeded, so a command
+that completed with -EPIPE or -EPROTO is reported as successful.
+
+mm81x_usb_mem_read() and mm81x_usb_mem_write() then submit the data urb
+even though the command that programs its address, direction and length
+never reached the device. On top of the useless transfer, the device can
+interpret the data phase in the context of the previous command.
+
+Return musb->errors from mm81x_usb_cmd() so that both callers stop before
+the data phase.
+
+Fixes: b1906cea00b0 ("wifi: mm81x: add mm81x Wi-Fi HaLow driver")
+Cc: stable@vger.kernel.org
+Co-developed-by: Bin Yu <byu@xidian.edu.cn>
+Signed-off-by: Bin Yu <byu@xidian.edu.cn>
+Co-developed-by: Cheng Wen <wencheng@xidian.edu.cn>
+Signed-off-by: Cheng Wen <wencheng@xidian.edu.cn>
+Signed-off-by: YuanZhe Liu <25031212351@stu.xidian.edu.cn>
+Link: https://patch.msgid.link/20261121164923.8862-2-25031212351@stu.xidian.edu.cn
+Signed-off-by: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+
+Backported to morse_driver 2.2.3 (morse_usb_* naming).
+Upstream: https://github.com/MorseMicro/linux-wireless/commit/a0aa7094746b5d30d84e75e8a664353205ebf5b5
+
+--- a/usb.c
++++ b/usb.c
+@@ -327,6 +327,9 @@
+ 	}
+ 
+ 	musb->ongoing_cmd = 0;
++
++	if (musb->errors)
++		return musb->errors;
+ 
+ 	return writesize;
+ 

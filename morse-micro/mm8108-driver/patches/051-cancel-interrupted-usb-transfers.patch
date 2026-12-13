@@ -1,0 +1,58 @@
+From: YuanZhe Liu <25031212351@stu.xidian.edu.cn>
+Date: Sun, 22 Nov 2026 00:16:31 +0800
+Subject: [PATCH] wifi: mm81x: kill the bulk URB when the wait is interrupted
+
+The driver waits for each bulk transfer with
+wait_event_interruptible_timeout() so that a signal can abort the wait.
+Only the timeout path kills the URB; when the wait returns -ERESTARTSYS
+the function returns with the URB still submitted.
+
+The URB then stays in flight on the endpoint and the next transfer on the
+same endpoint calls usb_submit_urb() on it again. The USB core rejects
+this with the "URB submitted while active" warning and -EBUSY, so every
+later register or memory access fails and the driver gives up on the
+device. The late completion can also clear the shared busy flag and wake
+a subsequent transfer, which then reads a stale buffer.
+
+Kill the URB on the interrupted path as well, so that a transfer is
+never left active once these helpers return.
+
+Fixes: b1906cea00b0 ("wifi: mm81x: add mm81x Wi-Fi HaLow driver")
+Cc: stable@vger.kernel.org
+Co-developed-by: Bin Yu <byu@xidian.edu.cn>
+Signed-off-by: Bin Yu <byu@xidian.edu.cn>
+Co-developed-by: Cheng Wen <wencheng@xidian.edu.cn>
+Signed-off-by: Cheng Wen <wencheng@xidian.edu.cn>
+Signed-off-by: YuanZhe Liu <25031212351@stu.xidian.edu.cn>
+Link: https://patch.msgid.link/20261121161631.2552-1-25031212351@stu.xidian.edu.cn
+Signed-off-by: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+
+Backported to morse_driver 2.2.3 (morse_usb_* naming).
+Upstream: https://github.com/MorseMicro/linux-wireless/commit/680136148021ca3ed8987d93b616a67c7f2a3f81
+
+--- a/usb.c
++++ b/usb.c
+@@ -318,6 +318,7 @@
+ 						  msecs_to_jiffies(URB_TIMEOUT_MS));
+ 	if (retval < 0) {
+ 		MORSE_USB_ERR(mors, "%s: error waiting for urb %d\n", __func__, retval);
++		usb_kill_urb(ep->urb);
+ 		goto error;
+ 	} else if (retval == 0) {
+ 		MORSE_USB_ERR(mors, "%s: timed out waiting for urb\n", __func__);
+@@ -442,6 +443,7 @@
+ 					       msecs_to_jiffies(URB_TIMEOUT_MS));
+ 	if (ret < 0) {
+ 		MORSE_USB_ERR(mors, "%s: wait_event_interruptible: error %d\n", __func__, ret);
++		usb_kill_urb(musb->endpoints[MORSE_EP_MEM_RD].urb);
+ 		goto error;
+ 	} else if (ret == 0) {
+ 		/* Timed out. */
+@@ -520,6 +522,7 @@
+ 					       msecs_to_jiffies(URB_TIMEOUT_MS));
+ 	if (ret < 0) {
+ 		MORSE_USB_ERR(mors, "%s error %d\n", __func__, ret);
++		usb_kill_urb(musb->endpoints[MORSE_EP_MEM_WR].urb);
+ 		goto error;
+ 	} else if (ret == 0) {
+ 		/* Timed out. */
