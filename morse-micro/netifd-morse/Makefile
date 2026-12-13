@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=netifd-morse
-PKG_RELEASE=6
+PKG_RELEASE=7
 
 PKG_LICENSE:=GPLv2
 PKG_LICENSE_FILES:=
