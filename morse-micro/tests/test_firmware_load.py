@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Test the prepared MM8108 firmware loader with two simulated segments.
+"""Test the prepared MM6108 or MM8108 firmware loader with two simulated segments.
 
-Usage: python3 test_firmware_load.py /path/to/prepared/mm8108-driver-2.2.3
+Usage: python3 test_firmware_load.py /path/to/prepared/driver
 """
 from pathlib import Path
 import subprocess
