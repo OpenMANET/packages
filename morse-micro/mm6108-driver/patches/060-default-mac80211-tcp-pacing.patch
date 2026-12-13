@@ -1,0 +1,26 @@
+Use the mac80211 default TCP pacing shift
+
+Avoid overriding the socket pacing shift to 3 on the mac80211 path.
+The override allows excessive TCP buffering on narrow HaLow links.
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/26b8215987af7ef0499bc07cf9559c30014b8911
+
+--- a/mac.c
++++ b/mac.c
+@@ -7576,16 +7576,6 @@
+ 
+ 	mors->wiphy = hw->wiphy;
+ 
+-	/*
+-	 * Avoid adding kernel version check for hw->tx_sk_pacing_shift
+-	 * for kernel < linux-4.20.0. tx_sk_pacing_shift with tcp smaller
+-	 * queues is required to achieve sufficient throughput in TCP. For
+-	 * kernels < 4.20.0 apply TCP small queue patches to kernel and add
+-	 * "tx_sk_pacing_shift" variable to "struct ieee80211_hw".
+-	 * Ref: https://lwn.net/Articles/507065/
+-	 *      https://lwn.net/Articles/757643/
+-	 */
+-	hw->tx_sk_pacing_shift = SK_PACING_SHIFT;
+ 
+ 	SET_IEEE80211_PERM_ADDR(hw, mors->macaddr);
+ 	morse_mac_config_ieee80211_hw(mors, hw);
