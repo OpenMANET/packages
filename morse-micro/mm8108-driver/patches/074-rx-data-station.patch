@@ -1,0 +1,90 @@
+From: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+Subject: wifi: mm81x: provide the station to mac80211 on rx
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/48d051024430f77a47a7f6bca240782b6fc274c0
+Pass the station on the data path using the OpenWrt mac80211 API.
+Keep management frame conversion and MBSSID processing separate.
+
+--- a/mac.c
++++ b/mac.c
+@@ -6314,11 +6314,13 @@
+ 	return rx_freq;
+ }
+ 
+-void
+-morse_mac_rx_status(struct morse *mors,
++/* Caller holds RCU until the returned station is no longer needed. */
++static struct ieee80211_sta *
++morse_mac_fill_rx_status(struct morse *mors,
+ 		    const struct morse_skb_rx_status *hdr_rx_status,
+ 		    struct ieee80211_rx_status *rx_status, struct sk_buff *skb)
+ {
++	struct ieee80211_sta *sta = NULL;
+ 	struct ieee80211_vif *vif = morse_get_vif_from_rx_status(mors, hdr_rx_status);
+ 	__le16 fc = ((struct ieee80211_hdr *)skb->data)->frame_control;
+ 	u8 mcs_index;
+@@ -6336,14 +6338,12 @@
+ 	rx_status->signal = le16_to_cpu(hdr_rx_status->rssi);
+ 
+ 	if (vif) {
+-		struct ieee80211_sta *sta = NULL;
+ 		const struct ieee80211_hdr *hdr = (const struct ieee80211_hdr *)skb->data;
+ 		const u8 *sta_lookup_addr = (ieee80211_is_s1g_beacon(fc)) ?
+ 			hdr->addr1 : hdr->addr2;
+ 		bool is_null_data = (ieee80211_is_qos_nullfunc(fc) || ieee80211_is_nullfunc(fc));
+ 
+ 		/* Must be held while finding and dereferencing sta */
+-		rcu_read_lock();
+ 		sta = ieee80211_find_sta(vif, sta_lookup_addr);
+ 		if (sta) {
+ 			struct morse_sta *msta = (struct morse_sta *)sta->drv_priv;
+@@ -6379,7 +6379,6 @@
+ 			}
+ #endif
+ 		}
+-		rcu_read_unlock();
+ 
+ 		if (ieee80211_vif_is_mesh(vif)) {
+ 			/* fill in TSF and flag its presence. Currently Enabling max rx timestamp
+@@ -6443,6 +6442,17 @@
+ 	else if (chan_width == NL80211_CHAN_WIDTH_80)
+ 		rx_status->vht_flag |= RX_VHT_FLAG_80MHZ;
+ #endif
++	return sta;
++}
++
++void
++morse_mac_rx_status(struct morse *mors,
++		    const struct morse_skb_rx_status *hdr_rx_status,
++		    struct ieee80211_rx_status *rx_status, struct sk_buff *skb)
++{
++	rcu_read_lock();
++	morse_mac_fill_rx_status(mors, hdr_rx_status, rx_status, skb);
++	rcu_read_unlock();
+ }
+ 
+ /* Utility func to transmit driver generated management frames */
+@@ -7198,6 +7208,23 @@
+ 			goto exit;
+ 	}
+ 
++	/* Data needs no management translation. Keep the station protected
++	 * through delivery without holding RCU across skb expansion below.
++	 */
++	if (ieee80211_is_data(((struct ieee80211_hdr *)skb->data)->frame_control)) {
++		struct ieee80211_sta *sta;
++
++		rcu_read_lock();
++		sta = morse_mac_fill_rx_status(mors, hdr_rx_status, &rx_status, skb);
++		memcpy(IEEE80211_SKB_RXCB(skb), &rx_status, sizeof(rx_status));
++		local_bh_disable();
++		ieee80211_rx_napi(hw, sta, skb, NULL);
++		local_bh_enable();
++		rcu_read_unlock();
++		skb_needs_free = false;
++		goto exit;
++	}
++
+ 	/* Fill iee80211 rx_status flags from morse RX status object */
+ 	morse_mac_rx_status(mors, hdr_rx_status, &rx_status, skb);
+ 	memcpy(IEEE80211_SKB_RXCB(skb), &rx_status, sizeof(rx_status));

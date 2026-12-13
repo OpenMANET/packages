@@ -68,7 +68,7 @@ check_cac(){
 }
 
 check_iface_settings() {
-	local disabled powersave mode
+	local disabled powersave
 
 	json_select config
 	json_get_var disabled disabled
@@ -79,11 +79,6 @@ check_iface_settings() {
 	fi
 
 	num_iface=$((num_iface + 1))
-	json_get_var mode mode
-	if [ "$mode" = mesh ]; then
-		has_mesh_iface=1
-	fi
-
 	json_get_var powersave powersave
 	if [ "$powersave" = "1" ]; then
 		ps_requested_by_iface=1
@@ -133,10 +128,8 @@ get_vfem_4v3_bcf() {
 }
 
 build_mod_params() {
-	local has_mesh_iface=0 configured_mcs10_mode
 	json_select config
 	json_get_vars bcf vfem_4v3 firmware_type chan_test_mode
-	json_get_var configured_mcs10_mode mcs10_mode
 
 	if [ -z "$bcf" ]; then
 		mm_sku=$(persistent_vars_storage.sh READ mm_sku 2> /dev/null | tr 'A-Z-' 'a-z_')
@@ -217,11 +210,6 @@ build_mod_params() {
 	num_iface=0
 	ps_requested_by_iface=0
 	for_each_interface "ap sta adhoc mesh none monitor" check_iface_settings
-
-	# Add the 1 MHz MCS10 retry on mesh radios unless explicitly configured.
-	if [ "$has_mesh_iface" = 1 ] && [ -z "$configured_mcs10_mode" ]; then
-		MOD_PARAMS="$MOD_PARAMS mcs10_mode=2"
-	fi
 
 	# APP-4887: Keep powersave disabled by default on USB-based Morse devices to ensure the LED remains functional.
 	is_usb=0

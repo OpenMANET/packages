@@ -1,0 +1,125 @@
+From: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+Subject: wifi: mm81x: don't rewrite MCS0 rate entries to MCS10
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/5a231d5251ec179a8168433170d9c5c2f7ce37b3
+Leave the rate chain intact in legacy auto mode, including firmware setup.
+Retain the explicit forced mode for 2.2.x users.
+
+--- a/mac.c
++++ b/mac.c
+@@ -831,95 +831,12 @@
+ 	return found;
+ }
+ 
+-static void morse_mac_apply_mcs10_mode_auto(struct morse *mors, struct morse_skb_tx_info *tx_info)
++static void morse_mac_apply_mcs10(struct morse *mors, struct morse_skb_tx_info *tx_info)
+ {
+ 	u8 i;
+-	u8 j;
+-	int mcs0_first_idx = -1;
+-	int mcs0_last_idx = -1;
+-
+-	/* Find out where our first and last MCS0 entries are. */
+-	for (i = 0; i < IEEE80211_TX_MAX_RATES; i++) {
+-		enum dot11_bandwidth bw_idx =
+-		    morse_ratecode_bw_index_get(tx_info->rates[i].morse_ratecode);
+-
+-		if (bw_idx == DOT11_BANDWIDTH_1MHZ) {
+-			mcs0_last_idx = i;
+-			if (mcs0_first_idx == -1)
+-				mcs0_first_idx = i;
+-		}
+-		/* If the count is 0 then we are at the end of the table. Break to
+-		 * allow us to reuse i indicating the end of the table.
+-		 */
+-		if (tx_info->rates[i].count == 0)
+-			break;
+-	}
+-
+-	/* If there aren't any MCS0 (at 1MHz) entries we are done. */
+-	if (mcs0_first_idx < 0)
+-		return;
+-
+-	/*
+-	 * If we are in MCS10_MODE_AUTO add MCS10 counts to the table if they
+-	 * will fit.
+-	 * There should be three cases:
+-	 * - There is one MSC0 entry and the table is full -> do nothing
+-	 * - There is one MSC0 entry and the table has space -> adjust MSC0 down and
+-	 *   add MCS 10
+-	 * - There are multiple MCS0 entries -> replace entries after the first
+-	 *   with MCS 10
+-	 */
+-	/* Case 3 - replace additional entries. */
+-	if (mcs0_last_idx > mcs0_first_idx) {
+-		mors->debug.mcs_stats_tbl.mcs0.tx_count += tx_info->rates[mcs0_first_idx].count;
+-		for (j = mcs0_first_idx + 1; j < i; j++) {
+-			enum dot11_bandwidth bw_idx =
+-			    morse_ratecode_bw_index_get(tx_info->rates[j].morse_ratecode);
+-			u8 mcs_index =
+-			    morse_ratecode_mcs_index_get(tx_info->rates[j].morse_ratecode);
+-			if (mcs_index == 0 && bw_idx == DOT11_BANDWIDTH_1MHZ) {
+-				morse_ratecode_mcs_index_set(&tx_info->rates[j].morse_ratecode, 10);
+-				mors->debug.mcs_stats_tbl.mcs10.tx_count += tx_info->rates[j].count;
+-			}
+-		}
+-		/* Case 2 - add additional MCS10 entry. */
+-	} else if (mcs0_last_idx == mcs0_first_idx &&
+-		   i < (IEEE80211_TX_MAX_RATES)) {
+-		int pre_mcs10_mcs0_count = min_t(u8, tx_info->rates[mcs0_last_idx].count,
+-						 MCS0_BEFORE_MCS10_COUNT);
+-		int mcs10_count = tx_info->rates[mcs0_last_idx].count - pre_mcs10_mcs0_count;
+-
+-		/* If there were less retries than our desired minimum MCS0 we don't
+-		 * add MCS10 retries.
+-		 */
+-		if (mcs10_count > 0) {
+-			/* Use the same flags for MCS10 as MCS0. */
+-			tx_info->rates[i].morse_ratecode =
+-					    tx_info->rates[mcs0_last_idx].morse_ratecode;
+-			morse_ratecode_mcs_index_set(&tx_info->rates[i].morse_ratecode, 10);
+-			tx_info->rates[mcs0_last_idx].count = pre_mcs10_mcs0_count;
+-			tx_info->rates[i].count = mcs10_count;
+-		}
+-		/* Update our statistics. */
+-		mors->debug.mcs_stats_tbl.mcs10.tx_count += mcs10_count;
+-		mors->debug.mcs_stats_tbl.mcs0.tx_count += pre_mcs10_mcs0_count;
+-		/* Case 1 full table - increment MCS0 count. */
+-	} else {
+-		for (j = mcs0_first_idx; j < IEEE80211_TX_MAX_RATES; j++) {
+-			u8 mcs_index =
+-			    morse_ratecode_mcs_index_get(tx_info->rates[i].morse_ratecode);
+-
+-			if (mcs_index == 0)
+-				mors->debug.mcs_stats_tbl.mcs0.tx_count += tx_info->rates[j].count;
+-		}
+-	}
+-}
+-
+-static void morse_mac_apply_mcs10(struct morse *mors, struct morse_skb_tx_info *tx_info)
+-{
+-	u8 i;
+ 
+ 	switch (mcs10_mode) {
++	case MCS10_MODE_AUTO: /* Legacy mode 2 now leaves the retry chain intact. */
+ 	case MCS10_MODE_DISABLED:
+ 		for (i = 0; i < IEEE80211_TX_MAX_RATES; i++) {
+ 			enum dot11_bandwidth bw_idx =
+@@ -945,8 +862,6 @@
+ 			}
+ 		}
+ 		return;
+-	case MCS10_MODE_AUTO:
+-		morse_mac_apply_mcs10_mode_auto(mors, tx_info);
+ 	}
+ }
+ 
+@@ -8242,7 +8157,7 @@
+ 
+ u8 morse_mac_get_mcs10_mode(void)
+ {
+-	return mcs10_mode;
++	return mcs10_mode == MCS10_MODE_FORCED ? MCS10_MODE_FORCED : MCS10_MODE_DISABLED;
+ }
+ 
+ u16 morse_mac_get_mcs_mask(void)
