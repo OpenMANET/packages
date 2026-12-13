@@ -12,6 +12,7 @@ blos:
 # Voice Comms
 # This is only available on hardware that supports it.
 comms:
+  dscp: 48
   enable: false
   debug: false
   # The control source for the Push-to-Talk (PTT) functionality. Options include:
