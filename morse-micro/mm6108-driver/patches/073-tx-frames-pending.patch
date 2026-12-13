@@ -1,0 +1,30 @@
+From: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+Subject: wifi: mm81x: implement .tx_frames_pending() mac op
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/fa17ef70279f8d3ba2a4ba448d0863cf474e0cd1
+Use the transport count for queued frames and outstanding TX status.
+
+--- a/mac.c
++++ b/mac.c
+@@ -5676,6 +5676,13 @@
+ 	(void)mors;
+ }
+ 
++static bool morse_mac_ops_tx_frames_pending(struct ieee80211_hw *hw)
++{
++	struct morse *mors = hw->priv;
++
++	return mors->cfg->ops->skbq_get_tx_buffered_count(mors) > 0;
++}
++
+ static u64 morse_mac_ops_get_tsf(struct ieee80211_hw *hw, struct ieee80211_vif *vif)
+ {
+ 	struct morse *mors = hw->priv;
+@@ -6048,6 +6055,7 @@
+ 	.ampdu_action = morse_mac_ops_ampdu_action,
+ 	.rfkill_poll = morse_mac_ops_rfkill_poll,
+ 	.flush = morse_mac_ops_flush,
++	.tx_frames_pending = morse_mac_ops_tx_frames_pending,
+ 	.get_tsf = morse_mac_ops_get_tsf,
+ 	.set_tsf = morse_mac_ops_set_tsf,
+ 	.offset_tsf = morse_mac_ops_offset_tsf,
