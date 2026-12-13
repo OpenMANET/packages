@@ -1,0 +1,78 @@
+#!/bin/sh
+# Migrate restored BATMAN HaLow configurations before network startup.
+
+forwarding=mesh11sd.mesh_params.mesh_fwding
+[ "$(uci -q get mesh11sd.mesh_params)" = mesh11sd ] || exit 0
+[ "$(uci -q get "$forwarding")" = 1 ] || exit 0
+
+is_disabled() {
+	case "$(uci -q get "$1.disabled")" in
+		1|on|true|yes|enabled) return 0 ;;
+	esac
+	return 1
+}
+
+is_active_network() {
+	[ "$(uci -q get "$1")" = interface ] || return 1
+	is_disabled "$1" && return 1
+	case "$(uci -q get "$1.auto")" in
+		0|off|false|no|disabled) return 1 ;;
+	esac
+	return 0
+}
+
+is_batman_hardif() {
+	local interface="network.$1" master
+	is_active_network "$interface" || return 1
+	[ "$(uci -q get "$interface.proto")" = batadv_hardif ] || return 1
+	master="$(uci -q get "$interface.master")"
+	case "$master" in
+		''|*[!a-zA-Z0-9_]*) return 1 ;;
+	esac
+	is_active_network "network.$master" || return 1
+	[ "$(uci -q get "network.$master.proto")" = batadv ]
+}
+
+wireless="$(uci -q -X show wireless)" || exit 0
+interfaces="$(printf '%s\n' "$wireless" | sed -n 's/^\(wireless\.[a-zA-Z0-9_]\+\)=wifi-iface$/\1/p')"
+found_active_halow=0
+for interface in $interfaces; do
+	[ "$(uci -q get "$interface.mode")" = mesh ] || continue
+	device="$(uci -q get "$interface.device")"
+	case "$device" in
+		''|*[!a-zA-Z0-9_]*) exit 0 ;;
+	esac
+	radio="wireless.$device"
+	[ "$(uci -q get "$radio")" = wifi-device ] || exit 0
+	type="$(uci -q get "$radio.type")"
+	band="$(uci -q get "$radio.band")"
+
+	# netifd-morse reads the global option and mesh11sd applies it to
+	# s1g interfaces. Other bands get their own wireless mesh settings.
+	[ "$type" = morse ] || [ "$band" = s1g ] || continue
+
+	# Preserve the global setting if any affected mesh has a standalone or
+	# ambiguous binding, even if that mesh is currently disabled.
+	network="$(uci -q get "$interface.network")"
+	case "$network" in
+		''|*[!a-zA-Z0-9_]*) exit 0 ;;
+	esac
+	is_batman_hardif "$network" || exit 0
+	if [ "$type" = morse ] && ! is_disabled "$interface" && ! is_disabled "$radio"; then
+		found_active_halow=1
+	fi
+done
+[ "$found_active_halow" = 1 ] || exit 0
+
+# Avoid committing any staged mesh11sd changes on a running system. A
+# nonzero result leaves this UCI default in place for a subsequent boot.
+changes="$(uci -q changes mesh11sd)" || exit 1
+[ -z "$changes" ] || exit 1
+[ "$(uci -q get "$forwarding")" = 1 ] || exit 0
+uci -q set "$forwarding=0" || exit 1
+if ! uci -q commit mesh11sd; then
+	uci -q revert "$forwarding"
+	exit 1
+fi
+
+exit 0
