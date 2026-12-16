@@ -1,0 +1,28 @@
+Preserve failed firmware segment writes
+
+A successful boot address write can mask an earlier transfer failure.
+Free the staging buffer and return -EIO immediately on a failed segment.
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/dc1936211335eca00acca53d058dc94fbab02028
+
+--- a/firmware.c
++++ b/firmware.c
+@@ -292,8 +292,8 @@
+ 			status = morse_dm_write(mors, address, fw_buf, padded_size);
+ 			morse_release_bus(mors);
+ 			if (status) {
+-				ret = -1;
+-				break;
++				ret = -EIO;
++				goto out;
+ 			}
+ 		}
+ 	}
+@@ -313,6 +313,7 @@
+ 		if (ehdr.e_entry != 0)
+ 			ret = morse_set_boot_addr(mors, ehdr.e_entry);
+ 	}
++out:
+ 	devm_kfree(mors->dev, fw_buf);
+ 	return ret;
+ }
