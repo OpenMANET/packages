@@ -1,0 +1,59 @@
+From: Dan Carpenter <error27@gmail.com>
+Subject: wifi: mm81x: fix type bugs handling sdio_readl/writel()
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/37f018809909dfc99646b1b1f79c2b3968e7890a
+Use the SDIO API error type and preserve the 2.2.x byte count on success.
+
+--- a/sdio.c
++++ b/sdio.c
+@@ -326,7 +326,7 @@
+ 
+ static int morse_sdio_regl_write(struct morse_sdio *sdio, u32 address, u32 value)
+ {
+-	ssize_t ret = 0;
++	int ret = 0;
+ 	struct morse *mors = sdio->func ? sdio_get_drvdata(sdio->func) : NULL;
+ 	u32 original_address = address;
+ 	struct sdio_func *func_to_use;
+@@ -345,7 +345,7 @@
+ 	trace_bus_reg_write(func_to_use->num, address, 4);
+ 	address &= 0x0000FFFF;	/* remove base and keep offset */
+ 	sdio_writel(func_to_use, (__force u32)cpu_to_le32(value),
+-				(__force u32)cpu_to_le32(address), (int *)&ret);
++				(__force u32)cpu_to_le32(address), &ret);
+ 
+ 	/* return written size */
+ 	if (ret)
+@@ -358,12 +358,12 @@
+ 		morse_sdio_reset_base_address(sdio);
+ 	}
+ exit:
+-	return (int)ret;
++	return ret;
+ }
+ 
+ static int morse_sdio_regl_read(struct morse_sdio *sdio, u32 address, u32 *value)
+ {
+-	ssize_t ret = 0;
++	int ret = 0;
+ 	struct morse *mors = sdio->func ? sdio_get_drvdata(sdio->func) : NULL;
+ 	struct sdio_func *func_to_use;
+ 	u32 tmp;
+@@ -381,7 +381,7 @@
+ 
+ 	trace_bus_reg_read(func_to_use->num, address, 4);
+ 	address &= 0x0000FFFF;	/* remove base and keep offset */
+-	tmp = sdio_readl(func_to_use,  (__force u32)cpu_to_le32(address), (int *)&ret);
++	tmp = sdio_readl(func_to_use,  (__force u32)cpu_to_le32(address), &ret);
+ 	/* return read size */
+ 	if (ret) {
+ 		sdio_log_err(sdio, "readl", func_to_use->num, address, sizeof(u32), ret);
+@@ -390,7 +390,7 @@
+ 		ret = sizeof(*value);
+ 	}
+ exit:
+-	return (int)ret;
++	return ret;
+ }
+ 
+ static int morse_sdio_mem_write(struct morse_sdio *sdio, u32 address, u8 *data, ssize_t size)

@@ -1,0 +1,50 @@
+From: Lachlan Hodges <lachlan.hodges@morsemicro.com>
+Subject: wifi: mm81x: drop probe requests received off channel
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/d2052934c6b755a4f1cf78fd0b6b46afdc0b9af4
+Filter 1 MHz probes with known primary channel information outside scans.
+Monitor delivery precedes this check.
+
+--- a/mac.c
++++ b/mac.c
+@@ -7098,6 +7098,29 @@
+ 	return 0;
+ }
+ 
++/* Compare native S1G frequencies before the 2.2.x synthetic 5 GHz mapping. */
++static bool morse_off_channel_probe(struct morse *mors, __le16 fc,
++				    const struct morse_skb_rx_status *status)
++{
++	const struct morse_channel_info *ch = &mors->custom_configs.channel_info;
++	u32 freq, centre;
++	u8 bw, index;
++
++	if (!ieee80211_is_probe_req(fc) || mors->in_scan ||
++	    mors->hw_scan.state == HW_SCAN_STATE_RUNNING ||
++	    morse_ratecode_bw_index_get(status->morse_ratecode) != DOT11_BANDWIDTH_1MHZ)
++		return false;
++
++	freq = KHZ100_TO_KHZ(le16_to_cpu(status->freq_100khz));
++	centre = READ_ONCE(ch->op_chan_freq_hz);
++	bw = READ_ONCE(ch->op_bw_mhz);
++	index = READ_ONCE(ch->pri_1mhz_chan_idx);
++	if (!freq || !centre || !is_power_of_2(bw) || bw > 8 || index >= bw)
++		return false;
++
++	return morse_calculate_operating_centre_frequency(mors, freq, 1, index, bw) != centre;
++}
++
+ void morse_mac_skb_recv(struct morse *mors,
+ 			struct sk_buff *skb,
+ 			struct morse_skb_rx_status *hdr_rx_status)
+@@ -7129,6 +7152,10 @@
+ 		goto exit;
+ 
+ 	if (!morse_mlme_is_started(mors))
++		goto exit;
++
++	if (morse_off_channel_probe(mors, ((struct ieee80211_hdr *)skb->data)->frame_control,
++				    hdr_rx_status))
+ 		goto exit;
+ 
+ 	vif = morse_get_vif_from_rx_status(mors, hdr_rx_status);

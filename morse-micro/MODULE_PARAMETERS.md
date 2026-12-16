@@ -97,7 +97,7 @@ Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
 | `fixed_ss` | int | 1 | Fixed number of spatial streams. |
 | `fixed_guard` | int | 0 | Fixed guard interval. |
 | `mcs_mask` | uint | 1023 | Bitmask of allowed MCS (0x3FF = MCS0–9 all enabled). |
-| `mcs10_mode` | uint | 0 | MCS10 (extra-robust 1 MHz mode): 0 = disabled, 1 = replaces MCS0, 2 = try MCS0 then MCS10. |
+| `mcs10_mode` | uint | 0 | MCS10 (extra-robust 1 MHz mode): 0 = disabled, 1 = replaces MCS0, legacy 2 now behaves like 0 and preserves the rate-control retry chain. |
 | `max_rates` | uint | 4 | Maximum number of rates in a retry chain. |
 | `max_rate_tries` | uint | 1 | Maximum retries per rate in the chain. |
 | `enable_sgi_rc` | bool | Y | Allow short guard interval in rate control decisions. |

@@ -1,0 +1,32 @@
+From: Linmao Li <lilinmao@kylinos.cn>
+Subject: wifi: mm81x: free the firmware scratch buffer on parse failures
+
+Backport of https://github.com/MorseMicro/linux-wireless/commit/87230a514d2ca128c3fcd96126bb18162459640f
+Delay allocation until both early header checks have passed.
+
+--- a/firmware.c
++++ b/firmware.c
+@@ -240,10 +240,7 @@
+ 	const char *sh_strs;
+ 	static const char sec_manifest_id[] = ".security_manifest";
+ 
+-	u8 *fw_buf = devm_kmalloc(mors->dev, ROUND_BYTES_TO_WORD(fw->size), GFP_KERNEL);
+-
+-	if (!fw_buf)
+-		return -ENOMEM;
++	u8 *fw_buf;
+ 
+ 	if (get_file_header(fw->data, &ehdr) != 0) {
+ 		MORSE_ERR(mors, "Wrong file format\n");
+@@ -254,6 +251,11 @@
+ 		MORSE_ERR(mors, "Invalid firmware. Missing string table\n");
+ 		return -1;
+ 	}
++
++	fw_buf = devm_kmalloc(mors->dev, ROUND_BYTES_TO_WORD(fw->size), GFP_KERNEL);
++
++	if (!fw_buf)
++		return -ENOMEM;
+ 
+ 	sh_strs = (const char *)fw->data + sh_strtab.sh_offset;
+ 
