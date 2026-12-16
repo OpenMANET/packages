@@ -1,0 +1,108 @@
+Subject: [PATCH] rc: fix NULL rate table dereference in multicast rate control
+
+With enable_mcast_rate_control=1 the tx status path can call
+mmrc_sta_get_best_rate() with a NULL table and panic the kernel:
+
+  Unable to handle kernel NULL pointer dereference at virtual address 0000000000000006
+  pc : mmrc_sta_get_best_rate+0x0/0x8
+  lr : morse_rc_sta_feedback_rates+0x344/0x398
+  Workqueue: MorseNetWorkQ morse_skbq_skb_finish
+
+A STA's rate table (msta->rc.tb) only exists while the STA is
+associated: morse_rc_sta_add() allocates it on the move up to ASSOC and
+morse_rc_sta_remove() frees and clears it on the way down.
+
+The tx status path does not remember which STA entry a frame was sent
+to. It looks the STA up again by receiver address when the status
+arrives. When an 802.11s peer restarts abruptly and authenticates again,
+wpa_supplicant deletes the STA entry and adds a new one for the same
+address a few milliseconds later. The status of a data frame sent to the
+old entry is then attributed to the new entry, which is still in NONE
+state and has no table.
+
+morse_rc_sta_feedback_rates() reads msta->rc.tb in the multicast rate
+control block without holding mors->mrc.lock and without checking that
+the STA is on the RC list. The other users of the table in the tx and tx
+status paths (morse_rc_sta_get_rates(), morse_rc_sta_set_rates()) only
+touch a STA they find on mors->mrc.stas under mors->mrc.lock.
+
+Add morse_rc_sta_get_best_rate(), which follows the same pattern as
+morse_rc_sta_get_rates(), and use it for the multicast rate control
+block. A STA without a table no longer contributes to the multicast
+rate; nothing changes for a STA that has one.
+
+rc_find_lowest_mcast_rate() has the same unchecked read for every STA
+whose vif pointer is set. Use the helper there too.
+
+Upstream report: https://github.com/MorseMicro/morse_driver/issues/22
+
+---
+diff --git a/rc.c b/rc.c
+index 77fec0d..1f7e4e0 100644
+--- a/rc.c
++++ b/rc.c
+@@ -599,7 +599,29 @@ static int morse_rc_sta_get_rates(struct morse *mors,
+ 	return ret;
+ }
+ 
++static int morse_rc_sta_get_best_rate(struct morse *mors,
++				      struct morse_sta *msta, struct mmrc_rate *best_rate)
++{
++	int ret = -ENOENT;
++	struct list_head *pos;
++
++	spin_lock_bh(&mors->mrc.lock);
++	list_for_each(pos, &mors->mrc.stas) {
++		struct morse_rc_sta *mrc_sta = list_entry(pos, struct morse_rc_sta, list);
++
++		if (&msta->rc == mrc_sta) {
++			ret = 0;
++			*best_rate = mmrc_sta_get_best_rate(msta->rc.tb);
++			break;
++		}
++	}
++	spin_unlock_bh(&mors->mrc.lock);
++
++	return ret;
++}
++
+ struct lowest_mcast_rate_iter {
++	struct morse *mors;
+ 	const struct ieee80211_vif *on_vif;
+ 	bool is_set;
+ 	u32 throughput;
+@@ -621,7 +643,10 @@ static void rc_find_lowest_mcast_rate(void *data, struct ieee80211_sta *sta)
+ 	if (msta->vif != iter_data->on_vif)
+ 		return;
+ 
+-	rate = mmrc_sta_get_best_rate(msta->rc.tb);
++	/* A STA that is not associated yet is not on the RC list and has no rate table */
++	if (morse_rc_sta_get_best_rate(iter_data->mors, msta, &rate) != 0)
++		return;
++
+ 	throughput = mmrc_calculate_theoretical_throughput(rate);
+ 
+ 	if (!iter_data->is_set || iter_data->throughput > throughput) {
+@@ -635,6 +660,7 @@ void morse_rc_vif_update_mcast_rate(struct morse *mors, struct morse_vif *mors_v
+ {
+ 	struct lowest_mcast_rate_iter data = {
+ 		.is_set = false,
++		.mors = mors,
+ 		.on_vif = morse_vif_to_ieee80211_vif(mors_vif),
+ 	};
+ 
+@@ -857,7 +883,13 @@ void morse_rc_sta_feedback_rates(struct morse *mors, struct sk_buff *skb,
+ 			u32 best_rate_tp;
+ 			struct mmrc_rate best_rate;
+ 
+-			best_rate = mmrc_sta_get_best_rate(msta->rc.tb);
++			/* The tx status may be for a frame sent to a STA entry which has since
++			 * been removed and added again. The new entry is not on the RC list and
++			 * has no rate table until it is associated.
++			 */
++			if (morse_rc_sta_get_best_rate(mors, msta, &best_rate) != 0)
++				goto exit;
++
+ 			best_rate_tp = mmrc_calculate_theoretical_throughput(best_rate);
+ 
+ 			if (!mors_vif->mcast_tx_rate_throughput ||
