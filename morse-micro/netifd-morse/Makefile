@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=netifd-morse
-PKG_RELEASE=6
+PKG_RELEASE=7
 
 PKG_LICENSE:=GPLv2
 PKG_LICENSE_FILES:=
@@ -26,7 +26,10 @@ define Package/netifd-morse
   # This package is also depends on netifd and kmod-cfg80211.
   # These are already pulled in by hostapd_s1g. Listing them
   # explicitly here creates a recursive dependency.
-  DEPENDS:= +kmod-mac80211 +morse-regdb +wpa_supplicant_s1g +hostapd_s1g +morsecli
+  # iwinfo: lib/netifd/wireless/morse.sh and lib/wifi/morse.sh run the
+  # iwinfo command to find the Morse phy. On 25.12, kmod-cfg80211 no
+  # longer pulls it in when WIFI_SCRIPTS_UCODE is set.
+  DEPENDS:= +kmod-mac80211 +morse-regdb +wpa_supplicant_s1g +hostapd_s1g +morsecli +iwinfo
 endef
 
 define Build/Compile
