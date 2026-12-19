@@ -7,7 +7,8 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=LuCI Morse Micro Argon Theme
-LUCI_DEPENDS:=+morse-mode
+# +rpcd breaks a Kconfig loop; see morse-micro/openmanet-morse-stack.
+LUCI_DEPENDS:=+morse-mode +rpcd
 
 PKG_LICENSE:=Apache-2.0
 

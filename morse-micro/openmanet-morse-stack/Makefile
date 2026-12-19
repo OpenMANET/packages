@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanet-morse-stack
 PKG_VERSION:=1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 
 include $(INCLUDE_DIR)/package.mk
@@ -21,9 +21,14 @@ define Package/openmanet-morse-stack
   # NOTE: wpa_event_listener is deliberately absent - it does not exist at
   # the morse feed revision pinned in feeds.conf.default. Re-add it when
   # the feed pin is bumped to a revision that provides it.
+  # rpcd is listed directly because morse-mode's +rpcd-mod-ucode gives
+  # morse-mode, and every package that selects it, a plain "depends on
+  # rpcd". Without a direct select that closes a Kconfig loop through
+  # luci-base, and the LuCI packages below come out unset.
   DEPENDS:= \
 	+netifd-morse \
 	+morse-mode \
+	+rpcd \
 	+morse-boot-prints \
 	+morse-regdb \
 	+morsecli \
