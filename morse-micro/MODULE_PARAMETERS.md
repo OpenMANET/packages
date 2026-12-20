@@ -5,34 +5,44 @@ drivers built from this feed:
 
 | Package | Module | Upstream source |
 |---|---|---|
-| `kmod-mm6108` ([mm6108-driver](mm6108-driver/)) | `mm6108_sdio.ko` (renamed from `morse.ko` by patch 020) | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) tag `mm6108-2.0.1` |
-| `kmod-mm8108` ([mm8108-driver](mm8108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) tag `mm8108-2.0.0` |
+| `kmod-mm6108` ([mm6108-driver](mm6108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.2.2, commit `b566725b` |
+| `kmod-mm8108` ([mm8108-driver](mm8108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.2.3, commit `270da473` |
 
 Descriptions are taken from the `MODULE_PARM_DESC()` text in the driver source,
 with enum values resolved from the corresponding headers. Except where noted in
 [Differences between the two drivers](#differences-between-the-two-drivers),
 the parameter set is identical for both modules.
 
-The **Default** column is the value observed on boot of an OpenMANET build with
-no UCI overrides (the driver logs this table itself because
-`log_modparams_on_boot` defaults to on). Some defaults come from build-time
-Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
+The **Default** column is the driver's built-in default. The values were
+first observed on boot of an OpenMANET build with drivers 2.0 and no UCI
+overrides (the driver logs this table itself when `log_modparams_on_boot` is
+on). For 2.2 each parameter's declaration and the build settings behind it
+were compared with the 2.0 sources: `enable_hw_leds` now defaults to off, and
+`skbq_refill_margin` and `enable_amsdu_override` are now in both drivers.
+`channelization_scheme` is corrected to 3, its compile-time default in both
+versions. Defaults computed at run time were not observed again. Some
+defaults come from build-time `CONFIG_MORSE_*` settings and could differ in
+other builds.
 
 ## How parameters are set in OpenMANET
 
-- Persistent options go in the module's `/etc/modules.d/` file (e.g.
-  `options mm6108_sdio bcf=bcf_ekh01.bin`). The `netifd-morse` wireless
-  handler discovers the installed module dynamically (morse-test-driver →
-  morse → mm6108 → mm8108) and writes modparams there from UCI wireless
+- Persistent options go in the kmod package's `/etc/modules.d/` file as one
+  `<module> <params>` line: for example `morse bcf=<file>.bin` in
+  `/etc/modules.d/mm6108`. Both packages load a module named `morse`. The
+  `netifd-morse` wireless handler finds the file (`morse`, `mm6108` or
+  `mm8108`, or `morse-test-driver`, which it won't combine with the others),
+  takes the module name from it and writes the modparams from UCI wireless
   config.
 - Most parameters are `0644` and visible under
   `/sys/module/<module>/parameters/`, but the majority are only read at
   probe/interface-up, so changing them at runtime generally requires a module
-  reload or interface bounce. `hw_scan_prim_deconstruct` is read-only (`0444`).
-- **MM6108 boards must set `bcf` explicitly.** The MM610x family has no OTP
-  board-type auto-detect, so the BCF filename has to be delivered via UCI →
-  modparam. MM8108 auto-detects its BCF from OTP and needs no override.
-  MM610x boards also rely on `enable_ext_xtal_init=1` (the default).
+  reload or interface bounce. `hw_scan_prim_deconstruct` and
+  `channelization_scheme` are read-only (`0444`).
+- **BCF selection.** With `bcf` empty and `serial` left at `default`, both
+  drivers load `bcf_boardtype_<id>.bin` when the chip's OTP holds a board
+  type, and `bcf_default.bin` otherwise (`morse_bcf_request()` in
+  `firmware.c`). netifd-morse, bsp-halowlink2 and bsp-ht-hd01-v2 set `bcf`
+  through UCI where a board needs a specific file.
 
 ## Chip / firmware bring-up
 
@@ -47,9 +57,9 @@ Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
 | `sdio_reset_time` | uint | 400 | Time in ms to wait after SDIO reset during firmware (re)load. |
 | `macaddr_octet` | byte | 255 | Value for MAC octet 6 (`0xFF` = random); ignored when a hardware MAC exists. |
 | `macaddr_suffix` | string | 00:00:00 | Value for MAC octets 4–6 (`00:00:00` = randomize); ignored when a hardware MAC exists. |
-| `enable_hw_leds` | bool | Y | Enable hardware-attached LEDs. |
-| `enable_4v3_fem` | bool | N | **OpenMANET/Gateworks patch (mm6108 only), not upstream** — drives the optional 4.3 V front-end-module GPIO at init for boards with a 4.3 V FEM ([015-4v3fem-gpio-support.patch](mm6108-driver/patches/015-4v3fem-gpio-support.patch)). |
-| `test_mode` | uint | 0 | Enable test modes. Only registered when the driver is built with `CONFIG_MORSE_ENABLE_TEST_MODES`. |
+| `enable_hw_leds` | bool | N | Enable hardware-attached LEDs. Off by default since driver 2.2 (2.0 defaulted to on). |
+| `enable_4v3_fem` | bool | N | **OpenMANET patch (mm6108 only), not upstream** — drives the optional 4.3 V front-end-module GPIO at init for boards with a 4.3 V FEM ([010-openmanet-spi-integration.patch](mm6108-driver/patches/010-openmanet-spi-integration.patch)). |
+| `test_mode` | uint | 0 | Enable test modes. Only registered when the driver is built with `CONFIG_MORSE_ENABLE_TEST_MODES`, which neither package sets. |
 
 ## Bus (SPI / SDIO)
 
@@ -105,6 +115,7 @@ Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
 | `enable_trav_pilot` | bool | Y | Travelling pilots (802.11ah PHY feature for mobility). |
 | `tx_max_power_mbm` | int | 0 | Cap TX power in mBm (0 = no extra cap; chip maximum still applies). |
 | `enable_airtime_fairness` | int | 0 | mac80211 pull interface for airtime fairness: -1 = disable, 0 = kernel-dependent, 1 = enable. |
+| `enable_amsdu_override` | int | -1 | Override A-MSDU support: -1 = chip-dependent default, 0 = disable, 1 = enable. A-MSDU still needs airtime fairness (pull interface). |
 
 ## Protection & protocol features
 
@@ -138,8 +149,8 @@ Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
 
 | Parameter | Type | Default | Purpose |
 |---|---|---|---|
-| `max_txq_len` | uint | 32 | Maximum queued TX packets per queue. Patch `0001-SW-19969` in both packages reverts upstream's automatic overwrite of this value. |
-| `skbq_refill_margin` | uint | 8 | Refill margin below `max_txq_len` before pulling more from mac80211. **mm6108 (2.0.1) only.** |
+| `max_txq_len` | uint | 32 | Maximum queued TX packets per queue. A mesh interface raises it to 256 if it is lower. Driver 2.2 no longer sets it to 0 in 4-address mode, so the old revert patch (`0001-SW-19969`) is gone. |
+| `skbq_refill_margin` | uint | 8 | Refill margin below `max_txq_len` before pulling more from mac80211. |
 | `tx_queued_lifetime_ms` | uint | 1000 | Drop queued TX packets older than this. |
 | `tx_status_lifetime_ms` | uint | 15000 | Consider a sent packet lost if no TX status arrives within this time. |
 | `default_cmd_timeout_ms` | uint | 600 | Default timeout for host→firmware commands. |
@@ -170,19 +181,17 @@ Kconfig (`CONFIG_MORSE_*`) and could differ in other builds.
 | `enable_mac80211_connection_monitor` | bool | N | Let mac80211 do beacon-loss/connection monitoring instead of firmware. |
 | `max_aggregation_count` | uint | 0 | Maximum A-MPDU aggregation count advertised for RX (0 = default). |
 
-## dot11ah.ko
+## dot11ah (inside morse.ko)
 
-The companion `dot11ah.ko` module (built by both driver packages) exposes one
-parameter of its own:
+Driver 2.2 builds the dot11ah code into `morse.ko` (2.0 built a separate
+`dot11ah.ko`). It adds one parameter:
 
 | Parameter | Type | Default | Purpose |
 |---|---|---|---|
-| `channelization_scheme` | uint | 0 | Channelization scheme; affects the AU regulatory domain only. Read-only at runtime (`0444`). |
+| `channelization_scheme` | uint | 3 | Channelization scheme: 0 = none, 1 = IEEE 802.11-2020, 2 = IEEE 802.11-2024, 3 = IEEE REVmf. Upstream describes it as affecting the AU regulatory domain only. netifd-morse sets it from the radio's `s1g_chzn`. Read-only at runtime (`0444`). |
 
 ## Differences between the two drivers
 
-| Parameter | mm6108 (2.0.1) | mm8108 (2.0.0) | Notes |
+| Parameter | mm6108 (2.2.2) | mm8108 (2.2.3) | Notes |
 |---|---|---|---|
-| `skbq_refill_margin` | yes | no | Removed upstream between the two tags. |
-| `enable_amsdu_override` | no | yes | Override A-MSDU support: -1 = chip-dependent default, 0 = disable, 1 = enable. Requires airtime fairness (pull interface) to be active. |
-| `enable_4v3_fem` | yes (OpenMANET patch) | no | Added by [015-4v3fem-gpio-support.patch](mm6108-driver/patches/015-4v3fem-gpio-support.patch); not upstream. |
+| `enable_4v3_fem` | yes (OpenMANET patch) | no | Added by [010-openmanet-spi-integration.patch](mm6108-driver/patches/010-openmanet-spi-integration.patch); not upstream. |
