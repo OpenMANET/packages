@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=gpsd
 PKG_VERSION:=3.25
-PKG_RELEASE:=5
+PKG_RELEASE:=6
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
 PKG_SOURCE_URL:=@SAVANNAH/$(PKG_NAME)
@@ -25,7 +25,7 @@ PKG_CPE_ID:=cpe:/a:gpsd_project:gpsd
 PKG_BUILD_DEPENDS:=scons/host pps-tools
 
 include $(INCLUDE_DIR)/package.mk
-include ../../../../feeds/packages/devel/scons/scons.mk
+include $(TOPDIR)/feeds/packages/devel/scons/scons.mk
 
 define Package/gpsd/Default
   DEPENDS+= +libusb-1.0
