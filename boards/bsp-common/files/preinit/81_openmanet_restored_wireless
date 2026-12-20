@@ -1,10 +1,7 @@
-# Runs after 80_mount_root restores the archive and before board.d / UCI defaults.
+# Runs after 80_mount_root restores the archive, and before 82_config_generate
+# runs board.d and /etc/init.d/boot runs the UCI defaults. Board and UCI
+# defaults test the marker so that they leave a restored Wi-Fi setup alone.
 openmanet_check_restored_wireless() {
-	case "$(cat /tmp/sysinfo/board_name)" in
-		bcm2710,*|bcm2711,*) ;;
-		*) return 0 ;;
-	esac
-
 	[ -s /etc/config/wireless ] || return 0
 	if [ -f /sysupgrade.tgz ]; then
 		tar -tzf /sysupgrade.tgz

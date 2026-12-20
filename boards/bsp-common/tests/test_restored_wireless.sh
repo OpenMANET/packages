@@ -14,12 +14,14 @@ run_hook() (
 	boot_hook_add() { "$2"; }
 	source <(sed -e "s|/tmp/|$root/tmp/|g" -e "s|/etc/|$root/etc/|g" \
 		-e "s|/sysupgrade.tgz|$root/sysupgrade.tgz|g" \
-		"$boards/bsp-common/files/preinit/82_openmanet_restored_wireless")
+		"$boards/bsp-common/files/preinit/81_openmanet_restored_wireless")
 )
 
 vendor="$root/etc/uci-defaults/95-morse-wireless-defaults"
 marker="$root/tmp/openmanet-restored-wireless"
-for board in bcm2711,raven bcm2711,mm6108-spi bcm2710,mm6108-spi venice; do
+# The marker applies on every board (1.9 limited it to bcm2710/bcm2711).
+for board in bcm2711,raven bcm2711,mm6108-spi bcm2710,mm6108-spi \
+	gateworks,imx8mm-gw75xx-0x morse,halowlink2 heltec,ht-hd01-v2; do
 	for backup in factory gzip plain partial; do
 		rm -f "$marker" "$root/sysupgrade.tgz" "$root/tmp/sysupgrade.tar"
 		printf '%s\n' "$board" > "$root/tmp/sysinfo/board_name"
@@ -30,7 +32,7 @@ for board in bcm2711,raven bcm2711,mm6108-spi bcm2710,mm6108-spi venice; do
 			partial) tar czf "$root/sysupgrade.tgz" -C "$root" tmp/sysinfo/board_name ;;
 		esac
 		run_hook
-		if [[ $board != venice && ( $backup == gzip || $backup == plain ) ]]; then
+		if [[ $backup == gzip || $backup == plain ]]; then
 			[[ -f $marker && ! -e $vendor ]]
 		else
 			[[ ! -e $marker && -f $vendor ]]
