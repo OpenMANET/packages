@@ -2,14 +2,16 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanetd
 
-PKG_VERSION:=main
-PKG_RELEASE:=22
+PKG_RELEASE:=1
 
+# APK needs a numeric version, so openmanetd is pinned to a commit of main.
+# With PKG_VERSION unset, include/download.mk makes it <date>~<commit>.
+# To update: set the commit and its date, then regenerate PKG_MIRROR_HASH.
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd.git
-PKG_SOURCE_VERSION:=main
-PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)-r$(PKG_RELEASE).tar.zst
-PKG_MIRROR_HASH:=skip
+PKG_SOURCE_DATE:=2026-12-05
+PKG_SOURCE_VERSION:=5ea9af067da2f95bc59ffa2aa4661845375f6a15
+PKG_MIRROR_HASH:=ec36b828578126b669938cba2588d02f9aef878b39560f6c9db00cc58f0386ba
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Corey Wagehoft
@@ -22,7 +24,8 @@ GO_PKG:=github.com/openmanet/openmanetd
 # Ship only the daemon, not developer tools under scripts/.
 GO_PKG_BUILD_PKG:=$(GO_PKG)
 GO_PKG_LDFLAGS:=-s -w
-GO_PKG_LDFLAGS_X:=github.com/openmanet/openmanetd/cmd.version=$(PKG_VERSION)
+# Deferred: include/download.mk sets PKG_VERSION inside package.mk.
+GO_PKG_LDFLAGS_X=github.com/openmanet/openmanetd/cmd.version=$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
 include ../lang/golang/golang-package.mk
