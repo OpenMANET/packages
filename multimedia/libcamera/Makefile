@@ -8,7 +8,12 @@ PKG_SOURCE_URL:=https://gitlab.freedesktop.org/camera/libcamera.git
 PKG_SOURCE_VERSION:=v0.1.0
 PKG_MIRROR_HASH:=2a2e6c92ae69c85ac1f946bf7d0366acfee9d0a4c911a721ccbd19fc0e5112ab
 
-PKG_VERSION:=$(PKG_SOURCE_VERSION)
+# APK needs a numeric PKG_VERSION. The tag stays in PKG_SOURCE_VERSION and
+# names the tarball and build directory, so PKG_MIRROR_HASH is unchanged.
+PKG_VERSION:=0.1.0
+PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)
+PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.zst
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_SOURCE_SUBDIR)
 PKG_LICENSE:=LGPL-2.1-or-later
 PKG_LICENSE_FILES:=COPYING.rst
 
@@ -17,12 +22,13 @@ PKG_LICENSE_FILES:=COPYING.rst
 # but not have its correct path.
 include $(INCLUDE_DIR)/nls.mk
 
-PKG_BUILD_DEPENDS:=python3/host python-ply/host
+# The IPC code generators need PLY, PyYAML and Jinja2 on the host. Use the
+# packages feed host builds. Pip-building the old pinned PyYAML 6.0.1 fails on
+# Python 3.13, because its Cython<3.0 build dependency no longer compiles.
+PKG_BUILD_DEPENDS:=python3/host python-ply/host python-yaml/host python-jinja2/host
 
-# We include the Python mk files so we can install the host dependencies, but we're
-# not building a Python package here.
+# We include the Python mk files, but we're not building a Python package here.
 PYTHON3_PKG_BUILD:=0
-HOST_PYTHON3_PACKAGE_BUILD_DEPENDS:=./pyyaml.txt ./jinja2.txt
 include $(TOPDIR)/feeds/packages/lang/python/pypi.mk
 include $(INCLUDE_DIR)/host-build.mk
 include $(INCLUDE_DIR)/package.mk
@@ -85,13 +91,6 @@ endef
 
 define Package/libcamera-utils/description
   Utilities that come along with libcamera. Currently this is only the 'cam' utility.
-endef
-
-define Build/Configure
-	# Because we're not actually a Python package, we need to manually call
-    # the build depends before the Meson configure runs.
-	$(call Py3Build/InstallBuildDepends)
-	$(call Build/Configure/Meson)
 endef
 
 define Build/InstallDev

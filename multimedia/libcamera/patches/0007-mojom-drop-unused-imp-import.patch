@@ -1,0 +1,28 @@
+From: Corey Wagehoft
+Subject: [PATCH] utils: ipc: mojom: drop unused 'import imp'
+
+Python 3.12 removed the imp module. fileutil.py and lexer.py import it
+but never use it, so the IPC code generators stop with
+"ModuleNotFoundError: No module named 'imp'" on the Python 3.13 host
+of OpenWrt 25.12.
+
+--- a/utils/ipc/mojo/public/tools/mojom/mojom/fileutil.py
++++ b/utils/ipc/mojo/public/tools/mojom/mojom/fileutil.py
+@@ -3,7 +3,6 @@
+ # found in the LICENSE file.
+ 
+ import errno
+-import imp
+ import os.path
+ import sys
+ 
+--- a/utils/ipc/mojo/public/tools/mojom/mojom/parse/lexer.py
++++ b/utils/ipc/mojo/public/tools/mojom/mojom/parse/lexer.py
+@@ -2,7 +2,6 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+-import imp
+ import os.path
+ import sys
+ 
