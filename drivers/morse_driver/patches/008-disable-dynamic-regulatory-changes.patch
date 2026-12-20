@@ -13,11 +13,9 @@ broken behaviour.
  mac.c | 4 ++++
  1 file changed, 4 insertions(+)
 
-diff --git a/mac.c b/mac.c
-index 159b8d43..8b985752 100644
 --- a/mac.c
 +++ b/mac.c
-@@ -6215,6 +6215,10 @@ void morse_reg_notifier(struct wiphy *wiphy, struct regulatory_request *request)
+@@ -6757,6 +6757,10 @@ static void morse_reg_notifier(struct wi
  		return;
  	}
  
@@ -28,6 +26,3 @@ index 159b8d43..8b985752 100644
  	MORSE_INFO(mors, "Regulatory notification received on %s\n", wiphy_name(wiphy));
  
  	if (request->initiator != NL80211_REGDOM_SET_BY_USER ||
--- 
-2.25.1
-

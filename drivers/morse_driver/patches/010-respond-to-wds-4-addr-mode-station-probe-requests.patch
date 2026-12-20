@@ -5,7 +5,7 @@ backported version mismatches causing compiler errors.
 
 --- a/mac.c
 +++ b/mac.c
-@@ -945,11 +945,7 @@ void morse_mac_fill_tx_info(struct morse *mors,
+@@ -948,11 +948,7 @@ void morse_mac_fill_tx_info(struct morse
  
  		if (info->flags & IEEE80211_TX_STATUS_EOSP)
  			tx_info->flags |= cpu_to_le32(MORSE_TX_CONF_FLAGS_IMMEDIATE_REPORT);

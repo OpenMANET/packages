@@ -24,11 +24,9 @@ cache board id on firmware init for sysfs reporting
  create mode 100644 sysfs.c
  create mode 100644 sysfs.h
 
-Index: morse_driver-rel_1_15_1_2025_Mar_16/Makefile
-===================================================================
---- morse_driver-rel_1_15_1_2025_Mar_16.orig/Makefile
-+++ morse_driver-rel_1_15_1_2025_Mar_16/Makefile
-@@ -116,6 +116,7 @@ endif
+--- a/Makefile
++++ b/Makefile
+@@ -117,6 +117,7 @@ endif
  obj-$(CONFIG_WLAN_VENDOR_MORSE) += morse.o dot11ah/
  
  morse-y = mac.o
@@ -36,11 +34,9 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/Makefile
  morse-y += init.o
  morse-y += skbq.o
  morse-y += debug.o
-Index: morse_driver-rel_1_15_1_2025_Mar_16/firmware.c
-===================================================================
---- morse_driver-rel_1_15_1_2025_Mar_16.orig/firmware.c
-+++ morse_driver-rel_1_15_1_2025_Mar_16/firmware.c
-@@ -888,6 +888,9 @@ int morse_firmware_init(struct morse *mo
+--- a/firmware.c
++++ b/firmware.c
+@@ -930,6 +930,9 @@ int morse_firmware_init(struct morse *mo
  	if (mors->cfg->get_board_type && enable_otp_check)
  		board_id = mors->cfg->get_board_type(mors);
  
@@ -50,11 +46,9 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/firmware.c
  	if (strlen(board_config_file) > 0) {
  		n = snprintf(bcf_path, sizeof(bcf_path), "%s/%s", MORSE_FW_DIR, board_config_file);
  	} else if (strlen(mors->board_serial) > 0) {
-Index: morse_driver-rel_1_15_1_2025_Mar_16/mac.c
-===================================================================
---- morse_driver-rel_1_15_1_2025_Mar_16.orig/mac.c
-+++ morse_driver-rel_1_15_1_2025_Mar_16/mac.c
-@@ -14,6 +14,7 @@
+--- a/mac.c
++++ b/mac.c
+@@ -16,6 +16,7 @@
  #include "mac.h"
  #include "s1g_ies.h"
  #include "bus.h"
@@ -62,7 +56,7 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/mac.c
  #include "debug.h"
  #include "command.h"
  #include "vendor.h"
-@@ -6878,6 +6879,10 @@ int morse_mac_register(struct morse *mor
+@@ -7043,6 +7044,10 @@ int morse_mac_register(struct morse *mor
  	INIT_WORK(&mors->health_check, morse_health_check_work);
  	INIT_WORK(&mors->hw_stop, morse_hw_stop_work);
  
@@ -73,7 +67,7 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/mac.c
  	ret = morse_init_debug(mors);
  	if (ret)
  		MORSE_ERR(mors, "Unable to create debugfs files\n");
-@@ -7063,6 +7068,7 @@ static void morse_mac_deinit(struct mors
+@@ -7233,6 +7238,7 @@ static void morse_mac_deinit(struct mors
  
  void morse_mac_unregister(struct morse *mors)
  {
@@ -81,11 +75,9 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/mac.c
  	morse_led_exit(mors);
  	morse_deinit_debug(mors);
  	morse_ps_disable(mors);
-Index: morse_driver-rel_1_15_1_2025_Mar_16/morse.h
-===================================================================
---- morse_driver-rel_1_15_1_2025_Mar_16.orig/morse.h
-+++ morse_driver-rel_1_15_1_2025_Mar_16/morse.h
-@@ -1165,6 +1165,7 @@ struct morse {
+--- a/morse.h
++++ b/morse.h
+@@ -1209,6 +1209,7 @@ struct morse {
  	struct morse_debug debug;
  
  	char *board_serial;
@@ -93,10 +85,8 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/morse.h
  
  	/* Stored Channel Information, sta_type, enc_mode, RAW */
  	struct morse_custom_configs custom_configs;
-Index: morse_driver-rel_1_15_1_2025_Mar_16/sysfs.c
-===================================================================
 --- /dev/null
-+++ morse_driver-rel_1_15_1_2025_Mar_16/sysfs.c
++++ b/sysfs.c
 @@ -0,0 +1,46 @@
 +/*
 + * Copyright 2024 Morse Micro
@@ -144,10 +134,8 @@ Index: morse_driver-rel_1_15_1_2025_Mar_16/sysfs.c
 +{
 +	device_remove_file(mors->dev, &dev_attr_board_type);
 +}
-Index: morse_driver-rel_1_15_1_2025_Mar_16/sysfs.h
-===================================================================
 --- /dev/null
-+++ morse_driver-rel_1_15_1_2025_Mar_16/sysfs.h
++++ b/sysfs.h
 @@ -0,0 +1,9 @@
 +/*
 + * Copyright 2024 Morse Micro

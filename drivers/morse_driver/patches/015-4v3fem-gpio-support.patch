@@ -4,11 +4,9 @@ Date:   Thu Jul 3 09:56:29 2025 +1000
 
     APP-4107 : Export 4.3v FEM support via sysfs
 
-diff --git a/hw.c b/hw.c
-index f275e9b8..f93a172f 100644
 --- a/hw.c
 +++ b/hw.c
-@@ -28,6 +28,10 @@ module_param(reattach_hw, bool, 0644);
+@@ -30,6 +30,10 @@ module_param(reattach_hw, bool, 0644);
  MODULE_PARM_DESC(reattach_hw,
  	"Do not reset hardware state during module exit, attempt to reattach during module init");
  
@@ -19,7 +17,7 @@ index f275e9b8..f93a172f 100644
  int morse_hw_irq_enable(struct morse *mors, u32 irq, bool enable)
  {
  	u32 irq_en, irq_en_addr = irq < 32 ? MORSE_REG_INT1_EN(mors) : MORSE_REG_INT2_EN(mors);
-@@ -513,3 +517,58 @@ bool morse_hw_should_reattach(void)
+@@ -509,3 +513,58 @@ bool morse_hw_should_reattach(void)
  {
  	return reattach_hw;
  }
@@ -78,11 +76,9 @@ index f275e9b8..f93a172f 100644
 +		gpio_free(mors->cfg->mm_4v3_fem_gpio);
 +	return 0;
 +}
-diff --git a/hw.h b/hw.h
-index 02993f9c..9d4a6ce0 100644
 --- a/hw.h
 +++ b/hw.h
-@@ -407,6 +407,7 @@ struct morse_hw_cfg {
+@@ -398,6 +398,7 @@ struct morse_hw_cfg {
  	u32 mm_wake_gpio;
  	u32 mm_ps_async_gpio;
  	u32 mm_spi_irq_gpio;
@@ -90,7 +86,7 @@ index 02993f9c..9d4a6ce0 100644
  };
  
  struct morse_chip_series {
-@@ -584,4 +585,56 @@ bool morse_hw_is_stopped(struct morse *mors);
+@@ -570,4 +571,56 @@ bool morse_hw_is_stopped(struct morse *m
   */
  bool morse_hw_should_reattach(void);
  
@@ -147,11 +143,9 @@ index 02993f9c..9d4a6ce0 100644
 +int morse_4v3_fem_free(struct morse *mors);
 +
  #endif /* !_MORSE_HW_H_ */
-diff --git a/mac.c b/mac.c
-index af7f7cc0..a02b67b3 100644
 --- a/mac.c
 +++ b/mac.c
-@@ -7016,6 +7016,10 @@ int morse_mac_register(struct morse *mors)
+@@ -7044,6 +7044,10 @@ int morse_mac_register(struct morse *mor
  	INIT_WORK(&mors->health_check, morse_health_check_work);
  	INIT_WORK(&mors->hw_stop, morse_hw_stop_work);
  
@@ -162,7 +156,7 @@ index af7f7cc0..a02b67b3 100644
  	ret = morse_sysfs_init(mors);
  	if (ret)
  		MORSE_ERR(mors, "Unable to initialise sysfs\n");
-@@ -7208,6 +7212,7 @@ static void morse_mac_deinit(struct morse *mors)
+@@ -7239,6 +7243,7 @@ static void morse_mac_deinit(struct mors
  void morse_mac_unregister(struct morse *mors)
  {
  	morse_sysfs_free(mors);
@@ -170,11 +164,9 @@ index af7f7cc0..a02b67b3 100644
  	morse_led_exit(mors);
  	morse_deinit_debug(mors);
  	morse_ps_disable(mors);
-diff --git a/of.c b/of.c
-index d961a500..44799c1b 100644
 --- a/of.c
 +++ b/of.c
-@@ -44,6 +44,11 @@ int morse_of_probe(struct device *dev, struct morse_hw_cfg *cfg,
+@@ -46,6 +46,11 @@ int morse_of_probe(struct device *dev, s
  			/* Don't error on spi-irq-gpios - this might not be a SPI device */
  			gpio_pin = of_get_named_gpio(np, "spi-irq-gpios", 0);
  			cfg->mm_spi_irq_gpio = gpio_pin;
@@ -186,8 +178,6 @@ index d961a500..44799c1b 100644
  			return 0;
  		}
  		dev_err(dev, "%s: Couldn't match device table\n", __func__);
-diff --git a/sysfs.c b/sysfs.c
-index 62417ea6..550fa500 100644
 --- a/sysfs.c
 +++ b/sysfs.c
 @@ -4,6 +4,7 @@
@@ -198,7 +188,7 @@ index 62417ea6..550fa500 100644
  #include "morse.h"
  #include "sysfs.h"
  #include "debug.h"
-@@ -57,6 +58,24 @@ static ssize_t countries_show(struct device *dev,
+@@ -57,6 +58,24 @@ static ssize_t countries_show(struct dev
  
  static DEVICE_ATTR_RO(countries);
  
@@ -236,7 +226,7 @@ index 62417ea6..550fa500 100644
  	return ret;
  }
  
-@@ -76,4 +101,6 @@ void morse_sysfs_free(struct morse *mors)
+@@ -76,4 +101,6 @@ void morse_sysfs_free(struct morse *mors
  {
  	device_remove_file(mors->dev, &dev_attr_board_type);
  	device_remove_file(mors->dev, &dev_attr_countries);

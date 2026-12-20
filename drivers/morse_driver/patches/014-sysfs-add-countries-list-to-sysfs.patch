@@ -5,11 +5,9 @@ Accessible via something like:
 root@halowlink1-f4a1:~# cat /sys/class/ieee80211/phy2/device/countries
 US AU CA
 
-diff --git a/firmware.c b/firmware.c
-index 7f6232ac..6a516a49 100644
 --- a/firmware.c
 +++ b/firmware.c
-@@ -254,6 +254,8 @@ static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
+@@ -243,6 +243,8 @@ static int morse_bcf_load(struct morse *
  			  unsigned int bcf_address)
  {
  	int i;
@@ -18,7 +16,7 @@ index 7f6232ac..6a516a49 100644
  	size_t reglen;
  	int ret = 0;
  	morse_elf_ehdr ehdr;
-@@ -283,6 +285,64 @@ static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
+@@ -272,6 +274,64 @@ static int morse_bcf_load(struct morse *
  
  	sh_strs = (const char *)bcf->data + sh_strtab.sh_offset;
  
@@ -83,11 +81,9 @@ index 7f6232ac..6a516a49 100644
  	/* Download board config section to firmware */
  	for (i = 0; i < ehdr.e_shnum; i++) {
  		if (get_section_header(bcf->data, &ehdr, &shdr, i) != 0)
-diff --git a/morse.h b/morse.h
-index eb46cc2c..c4ef700d 100644
 --- a/morse.h
 +++ b/morse.h
-@@ -1196,6 +1196,9 @@ struct morse {
+@@ -1211,6 +1211,9 @@ struct morse {
  	char *board_serial;
  	int board_id;
  
@@ -97,11 +93,9 @@ index eb46cc2c..c4ef700d 100644
  	/* Stored Channel Information, sta_type, enc_mode, RAW */
  	struct morse_custom_configs custom_configs;
  
-diff --git a/sysfs.c b/sysfs.c
-index 3559dbef..62417ea6 100644
 --- a/sysfs.c
 +++ b/sysfs.c
-@@ -29,6 +29,34 @@ static ssize_t board_type_show(struct device *dev,
+@@ -29,6 +29,34 @@ static ssize_t board_type_show(struct de
  
  static DEVICE_ATTR_RO(board_type);
  
