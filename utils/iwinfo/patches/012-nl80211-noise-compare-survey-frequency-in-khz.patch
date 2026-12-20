@@ -1,0 +1,42 @@
+From: Corey Wagehoft
+Subject: [PATCH] nl80211: compare the survey frequency in kHz when reading noise
+
+Upstream's nl80211_get_noise_cb keeps only the survey entry of the
+frequency in use and compares the survey's MHz value with the value
+nl80211_get_frequency returns. With 010-morse-s1g.patch that value is
+in kHz, plus NL80211_ATTR_WIPHY_FREQ_OFFSET, so no survey entry ever
+matched and the noise was always reported as 0.
+
+Convert the survey frequency to kHz and add
+NL80211_SURVEY_INFO_FREQUENCY_OFFSET before comparing. The kernel puts
+that attribute as a u32, so parse it as one.
+
+---
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -1866,8 +1866,9 @@
+ 	static const struct nla_policy sp[NL80211_SURVEY_INFO_MAX + 1] = {
+ 		[NL80211_SURVEY_INFO_FREQUENCY]        = { .type = NLA_U32 },
+ 		[NL80211_SURVEY_INFO_NOISE]            = { .type = NLA_U8  },
+-		[NL80211_SURVEY_INFO_FREQUENCY_OFFSET] = { .type = NLA_U8  },
++		[NL80211_SURVEY_INFO_FREQUENCY_OFFSET] = { .type = NLA_U32 },
+ 	};
++	uint32_t freq;
+ 
+ 	if (!tb[NL80211_ATTR_SURVEY_INFO])
+ 		return NL_SKIP;
+@@ -1880,7 +1881,13 @@
+ 	    !si[NL80211_SURVEY_INFO_FREQUENCY])
+ 		return NL_SKIP;
+ 
+-	if (nla_get_u32(si[NL80211_SURVEY_INFO_FREQUENCY]) != fn->frequency)
++	/* fn->frequency is in kHz (nl80211_get_frequency_info_cb); the survey
++	 * gives MHz plus an optional kHz offset */
++	freq = MHZ_TO_KHZ(nla_get_u32(si[NL80211_SURVEY_INFO_FREQUENCY]));
++	if (si[NL80211_SURVEY_INFO_FREQUENCY_OFFSET])
++		freq += nla_get_u32(si[NL80211_SURVEY_INFO_FREQUENCY_OFFSET]);
++
++	if (freq != fn->frequency)
+ 		return NL_SKIP;
+ 
+ 	if (!fn->noise || si[NL80211_SURVEY_INFO_IN_USE])
