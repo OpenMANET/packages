@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-raven
-PKG_RELEASE=8
+PKG_RELEASE=9
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2
@@ -54,11 +54,11 @@ define Package/bsp-raven/install
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface/
 	$(CP) ./files/hotplug.d/iface/* $(1)/etc/hotplug.d/iface/
 
-	$(INSTALL_DIR) $(1)/etc/openmanetd/
-	$(INSTALL_CONF) $(CURDIR)/files/etc/openmanetd/config.yml $(1)/etc/openmanetd/config.yml
-
 	$(INSTALL_DIR) $(1)/etc/sysctl.d/
 	$(INSTALL_DATA) $(CURDIR)/files/etc/sysctl.d/* $(1)/etc/sysctl.d/
+
+	$(INSTALL_DIR) $(1)/usr/share/openmanet/board-defaults/
+	$(CP) ./files/board-defaults/* $(1)/usr/share/openmanet/board-defaults/
 endef
 
 $(eval $(call BuildPackage,bsp-raven))

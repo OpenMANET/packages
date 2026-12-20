@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-venice
-PKG_RELEASE=4
+PKG_RELEASE=5
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2
@@ -35,9 +35,6 @@ define Package/bsp-venice/install
 	$(INSTALL_DIR) $(1)/etc/board.d/
 	$(INSTALL_BIN) ./files/board.d/* $(1)/etc/board.d/
 
-	$(INSTALL_DIR) $(1)/etc/config/
-	$(CP) ./files/config/* $(1)/etc/config/
-
 	$(INSTALL_DIR) $(1)/etc/uci-defaults/
 	$(CP) ./files/etc/uci-defaults/* $(1)/etc/uci-defaults/
 
@@ -46,6 +43,9 @@ define Package/bsp-venice/install
 
 	$(INSTALL_DIR) $(1)/etc/sysctl.d/
 	$(INSTALL_DATA) ./files/etc/sysctl.d/* $(1)/etc/sysctl.d/
+
+	$(INSTALL_DIR) $(1)/usr/share/openmanet/board-defaults/
+	$(CP) ./files/board-defaults/* $(1)/usr/share/openmanet/board-defaults/
 endef
 
 $(eval $(call BuildPackage,bsp-venice))

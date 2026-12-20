@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanetd
 
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 # APK needs a numeric version, so openmanetd is pinned to a commit of main.
 # With PKG_VERSION unset, include/download.mk makes it <date>~<commit>.
@@ -68,8 +68,13 @@ MAKE_FLAGS += \
 	LIBNL_NAME="libnl-tiny" \
 	LIBNL_GENL_NAME="libnl-tiny" \
 
+# config.yml is listed by name as well: 25.12 only records the sha256 of
+# files (lib/apk/packages/*.conffiles_static), not of files in a listed
+# directory, and board packages check that sum before putting their own
+# default in place (bsp-common openmanet-board-defaults).
 define Package/openmanetd/conffiles
 /etc/openmanetd/
+/etc/openmanetd/config.yml
 /etc/config/openmanetd
 endef
 

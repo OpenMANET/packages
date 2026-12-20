@@ -1,0 +1,62 @@
+#!/bin/sh
+# Put a board's defaults in place for files that another package owns.
+#
+# APK refuses to install a path that another package already owns, so a
+# board package cannot ship its own /etc/config/gpsd or
+# /etc/openmanetd/config.yml the way opkg on 24.10 let it take them over.
+# The board package installs them under /usr/share/openmanet/board-defaults
+# instead, and this copies each one to the same path under / while the live
+# file is missing or is still the owning package's untouched default: its
+# sha256 matches the owner's entry in /lib/apk/packages/*.conffiles_static,
+# the record sysupgrade uses to find changed configuration. A file that an
+# operator changed, or that sysupgrade restored, is left alone.
+#
+# Usage: openmanet-board-defaults [path ...]
+# With no path, every file under the board-defaults directory.
+
+root="${IPKG_INSTROOT}"
+defaults=/usr/share/openmanet/board-defaults
+
+log() {
+	[ -n "$root" ] || logger -t openmanet-board-defaults "$*"
+	echo "openmanet-board-defaults: $*" >&2
+}
+
+# True if <path> is byte-for-byte the default its package installed.
+untouched() {
+	local sum
+
+	sum=$(cat "$root"/lib/apk/packages/*.conffiles_static 2>/dev/null |
+		awk -v f="$1" '$1 == f { print $2; exit }')
+	[ -n "$sum" ] || return 1
+	[ "$(sha256sum < "$root$1" | cut -d' ' -f1)" = "$sum" ]
+}
+
+seed() {
+	local src="$root$defaults$1" dst="$root$1"
+
+	if [ ! -f "$src" ]; then
+		log "no board default for $1"
+		return 1
+	fi
+	if [ -e "$dst" ] && ! untouched "$1"; then
+		return 0
+	fi
+	mkdir -p "${dst%/*}" || return 1
+	if [ -e "$dst" ]; then
+		# Rewrite in place to keep the owner's mode and ownership.
+		cat "$src" > "$dst" || return 1
+	else
+		cp "$src" "$dst" && chmod 0600 "$dst" || return 1
+	fi
+	log "installed the board default for $1"
+}
+
+[ $# -gt 0 ] || set -- $(cd "$root$defaults" 2>/dev/null &&
+	find . -type f | sed 's|^\.||' | sort)
+
+ret=0
+for path in "$@"; do
+	seed "$path" || ret=1
+done
+exit $ret

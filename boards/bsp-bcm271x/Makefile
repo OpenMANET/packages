@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-bcm271x
-PKG_RELEASE=22
+PKG_RELEASE=23
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2
@@ -64,6 +64,9 @@ define Package/bsp-bcm271x/install
 
 	$(INSTALL_DIR) $(1)/etc/sysctl.d/
 	$(INSTALL_DATA) ./files/etc/sysctl.d/* $(1)/etc/sysctl.d/
+
+	$(INSTALL_DIR) $(1)/usr/share/openmanet/board-defaults/
+	$(CP) ./files/board-defaults/* $(1)/usr/share/openmanet/board-defaults/
 endef
 
 define Package/bsp-bcm271x/postinst

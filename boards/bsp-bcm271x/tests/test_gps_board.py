@@ -144,7 +144,7 @@ class GPSBoardTests(unittest.TestCase):
         self.assertNotIn('GPIO_INITIALIZED', result.stdout)
 
     def test_default_stays_auto(self):
-        self.assertIn("option board 'auto'", (BSP / 'files/etc/config/gpsd').read_text())
+        self.assertIn("option board 'auto'", (BSP / 'files/board-defaults/etc/config/gpsd').read_text())
 
 
 if __name__ == '__main__':

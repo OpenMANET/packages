@@ -1,0 +1,5 @@
+#!/bin/sh
+# Install this board's defaults for files that other packages own, before
+# any later script edits them (see /usr/libexec/openmanet-board-defaults).
+/usr/libexec/openmanet-board-defaults
+exit 0
