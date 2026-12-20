@@ -36,8 +36,10 @@ define Package/openmanet_mesh11sd
   SUBMENU:=Features
   TITLE:=Dynamic 802.11s Mesh Configuration Daemon
   PKGARCH:=all
+  DEPENDS:= +ucode +ucode-mod-fs +ucode-mod-uci +ucode-mod-nl80211
   URL:=https://github.com/opennds/mesh11sd
   PROVIDES:=mesh11sd
+  CONFLICTS:=morse_mesh11sd
 endef
 
 define Package/openmanet_mesh11sd/description
@@ -58,10 +60,12 @@ define Package/openmanet_mesh11sd/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/ucode
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/src/mesh11sd $(1)/usr/sbin
 	$(INSTALL_CONF) ./files/etc/config/mesh11sd $(1)/etc/config/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/linux_openwrt/mesh11sd/files/etc/init.d/mesh11sd $(1)/etc/init.d/
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99-openmanet-batman-halow-forwarding $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./files/usr/share/rpcd/ucode/meshvisualizer $(1)/usr/share/rpcd/ucode/meshvisualizer
 endef
 
