@@ -1,0 +1,67 @@
+From: Corey Wagehoft
+Subject: [PATCH] dot11ah: report no width or htmode when the channel is unknown
+
+dot11ah_get_center_width() and dot11ah_get_htmode() read an uninitialised
+'chan' when dot11ah_get_channel() fails, and return success without
+writing *buf when there is no channel map or no channel. Callers then
+print or publish whatever was in their variable (rpcd's center_width,
+the CLI's width and htmode).
+
+Initialise the channel, check every lookup, and return -1 when the
+channel isn't in the country map (get_freq() is 0 only then), as the
+other dot11ah getters do. A known channel gives the same values as
+before.
+---
+diff --git a/iwinfo_nl80211.c b/iwinfo_nl80211.c
+index 6593851..fda1947 100644
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -4362,14 +4362,28 @@ static int dot11ah_get_channel(const char *ifname, int *buf)
+ 	return 0;
+ }
+ 
+-static int dot11ah_get_center_width(const char *ifname, int *buf)
++/* The S1G channel in use, or 0 when it is unknown. get_freq() is 0 only
++ * for a channel the country map doesn't have. */
++static int dot11ah_get_mapped_channel(const char *ifname)
+ {
+-	int chan;
++	int chan = 0;
++
++	if (!g_map || dot11ah_get_channel(ifname, &chan) < 0)
++		return 0;
+ 
+-	dot11ah_get_channel(ifname, &chan);
+-	if(!g_map || !chan)
++	if (!chan || get_freq(g_map, chan) == 0)
+ 		return 0;
+ 
++	return chan;
++}
++
++static int dot11ah_get_center_width(const char *ifname, int *buf)
++{
++	int chan = dot11ah_get_mapped_channel(ifname);
++
++	if (!chan)
++		return -1;
++
+ 	*buf = (1 << s1g_chan2bw(g_map, chan));
+ 	return 0;
+ }
+@@ -4463,10 +4477,11 @@ static int dot11ah_get_htmodelist(const char *ifname, int *buf)
+ 
+ static int dot11ah_get_htmode(const char *ifname, int *buf)
+ {
+-	int chan;
+-	dot11ah_get_channel(ifname, &chan);
+-	if(!g_map || !chan)
+-		return 0;
++	int chan = dot11ah_get_mapped_channel(ifname);
++
++	if (!chan)
++		return -1;
++
+ 	*buf = s1g_chan2bw(g_map, chan);
+ 	return 0;
+ }

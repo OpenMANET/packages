@@ -1,0 +1,4901 @@
+diff --git a/Makefile b/Makefile
+index adb9e73..fac0abf 100644
+--- a/Makefile
++++ b/Makefile
+@@ -37,6 +37,7 @@ ifneq ($(filter nl80211,$(IWINFO_BACKENDS)),)
+ 	IWINFO_CLI_LDFLAGS += -lnl-tiny
+ 	IWINFO_LIB_LDFLAGS += -lnl-tiny
+ 	IWINFO_LIB_OBJ     += iwinfo_nl80211.o
++	IWINFO_LIB_OBJ     += iwinfo_morsecli.o dot11ah_channel.o
+ endif
+ 
+ 
+diff --git a/api/nl80211.h b/api/nl80211.h
+index 6e96ad9..81f16cd 100644
+--- a/api/nl80211.h
++++ b/api/nl80211.h
+@@ -11,7 +11,7 @@
+  * Copyright 2008 Jouni Malinen <jouni.malinen@atheros.com>
+  * Copyright 2008 Colin McCabe <colin@cozybit.com>
+  * Copyright 2015-2017	Intel Deutschland GmbH
+- * Copyright (C) 2018-2023 Intel Corporation
++ * Copyright (C) 2018-2024 Intel Corporation
+  *
+  * Permission to use, copy, modify, and/or distribute this software for any
+  * purpose with or without fee is hereby granted, provided that the above
+@@ -72,7 +72,7 @@
+  * For drivers supporting TDLS with external setup (WIPHY_FLAG_SUPPORTS_TDLS
+  * and WIPHY_FLAG_TDLS_EXTERNAL_SETUP), the station lifetime is as follows:
+  *  - a setup station entry is added, not yet authorized, without any rate
+- *    or capability information, this just exists to avoid race conditions
++ *    or capability information; this just exists to avoid race conditions
+  *  - when the TDLS setup is done, a single NL80211_CMD_SET_STATION is valid
+  *    to add rate and capability information to the station and at the same
+  *    time mark it authorized.
+@@ -87,7 +87,7 @@
+  * DOC: Frame transmission/registration support
+  *
+  * Frame transmission and registration support exists to allow userspace
+- * management entities such as wpa_supplicant react to management frames
++ * management entities such as wpa_supplicant to react to management frames
+  * that are not being handled by the kernel. This includes, for example,
+  * certain classes of action frames that cannot be handled in the kernel
+  * for various reasons.
+@@ -113,7 +113,7 @@
+  *
+  * Frame transmission allows userspace to send for example the required
+  * responses to action frames. It is subject to some sanity checking,
+- * but many frames can be transmitted. When a frame was transmitted, its
++ * but many frames can be transmitted. When a frame is transmitted, its
+  * status is indicated to the sending socket.
+  *
+  * For more technical details, see the corresponding command descriptions
+@@ -123,7 +123,7 @@
+ /**
+  * DOC: Virtual interface / concurrency capabilities
+  *
+- * Some devices are able to operate with virtual MACs, they can have
++ * Some devices are able to operate with virtual MACs; they can have
+  * more than one virtual interface. The capability handling for this
+  * is a bit complex though, as there may be a number of restrictions
+  * on the types of concurrency that are supported.
+@@ -135,7 +135,7 @@
+  * Once concurrency is desired, more attributes must be observed:
+  * To start with, since some interface types are purely managed in
+  * software, like the AP-VLAN type in mac80211 for example, there's
+- * an additional list of these, they can be added at any time and
++ * an additional list of these; they can be added at any time and
+  * are only restricted by some semantic restrictions (e.g. AP-VLAN
+  * cannot be added without a corresponding AP interface). This list
+  * is exported in the %NL80211_ATTR_SOFTWARE_IFTYPES attribute.
+@@ -164,17 +164,17 @@
+  * Packet coalesce feature helps to reduce number of received interrupts
+  * to host by buffering these packets in firmware/hardware for some
+  * predefined time. Received interrupt will be generated when one of the
+- * following events occur.
++ * following events occurs.
+  * a) Expiration of hardware timer whose expiration time is set to maximum
+  * coalescing delay of matching coalesce rule.
+- * b) Coalescing buffer in hardware reaches it's limit.
++ * b) Coalescing buffer in hardware reaches its limit.
+  * c) Packet doesn't match any of the configured coalesce rules.
+  *
+  * User needs to configure following parameters for creating a coalesce
+  * rule.
+  * a) Maximum coalescing delay
+  * b) List of packet patterns which needs to be matched
+- * c) Condition for coalescence. pattern 'match' or 'no match'
++ * c) Condition for coalescence: pattern 'match' or 'no match'
+  * Multiple such rules can be created.
+  */
+ 
+@@ -213,7 +213,7 @@
+ /**
+  * DOC: FILS shared key authentication offload
+  *
+- * FILS shared key authentication offload can be advertized by drivers by
++ * FILS shared key authentication offload can be advertised by drivers by
+  * setting @NL80211_EXT_FEATURE_FILS_SK_OFFLOAD flag. The drivers that support
+  * FILS shared key authentication offload should be able to construct the
+  * authentication and association frames for FILS shared key authentication and
+@@ -239,7 +239,7 @@
+  * The PMKSA can be maintained in userspace persistently so that it can be used
+  * later after reboots or wifi turn off/on also.
+  *
+- * %NL80211_ATTR_FILS_CACHE_ID is the cache identifier advertized by a FILS
++ * %NL80211_ATTR_FILS_CACHE_ID is the cache identifier advertised by a FILS
+  * capable AP supporting PMK caching. It specifies the scope within which the
+  * PMKSAs are cached in an ESS. %NL80211_CMD_SET_PMKSA and
+  * %NL80211_CMD_DEL_PMKSA are enhanced to allow support for PMKSA caching based
+@@ -290,12 +290,12 @@
+  * If the configuration needs to be applied for specific peer then the MAC
+  * address of the peer needs to be passed in %NL80211_ATTR_MAC, otherwise the
+  * configuration will be applied for all the connected peers in the vif except
+- * any peers that have peer specific configuration for the TID by default; if
+- * the %NL80211_TID_CONFIG_ATTR_OVERRIDE flag is set, peer specific values
++ * any peers that have peer-specific configuration for the TID by default; if
++ * the %NL80211_TID_CONFIG_ATTR_OVERRIDE flag is set, peer-specific values
+  * will be overwritten.
+  *
+- * All this configuration is valid only for STA's current connection
+- * i.e. the configuration will be reset to default when the STA connects back
++ * All this configuration is valid only for STA's current connection,
++ * i.e., the configuration will be reset to default when the STA connects back
+  * after disconnection/roaming, and this configuration will be cleared when
+  * the interface goes down.
+  */
+@@ -326,7 +326,7 @@
+ /**
+  * DOC: Multi-Link Operation
+  *
+- * In Multi-Link Operation, a connection between to MLDs utilizes multiple
++ * In Multi-Link Operation, a connection between two MLDs utilizes multiple
+  * links. To use this in nl80211, various commands and responses now need
+  * to or will include the new %NL80211_ATTR_MLO_LINKS attribute.
+  * Additionally, various commands that need to operate on a specific link
+@@ -334,6 +334,15 @@
+  * use %NL80211_CMD_START_AP or similar functions.
+  */
+ 
++/**
++ * DOC: OWE DH IE handling offload
++ *
++ * By setting @NL80211_EXT_FEATURE_OWE_OFFLOAD flag, drivers can indicate
++ * kernel/application space to avoid DH IE handling. When this flag is
++ * advertised, the driver/device will take care of DH IE inclusion and
++ * processing of peer DH IE to generate PMK.
++ */
++
+ /**
+  * enum nl80211_commands - supported nl80211 commands
+  *
+@@ -404,8 +413,8 @@
+  *	are like for %NL80211_CMD_SET_BEACON, and additionally parameters that
+  *	do not change are used, these include %NL80211_ATTR_BEACON_INTERVAL,
+  *	%NL80211_ATTR_DTIM_PERIOD, %NL80211_ATTR_SSID,
+- *	%NL80211_ATTR_HIDDEN_SSID, %NL80211_ATTR_CIPHERS_PAIRWISE,
+- *	%NL80211_ATTR_CIPHER_GROUP, %NL80211_ATTR_WPA_VERSIONS,
++ *	%NL80211_ATTR_HIDDEN_SSID, %NL80211_ATTR_CIPHER_SUITES_PAIRWISE,
++ *	%NL80211_ATTR_CIPHER_SUITE_GROUP, %NL80211_ATTR_WPA_VERSIONS,
+  *	%NL80211_ATTR_AKM_SUITES, %NL80211_ATTR_PRIVACY,
+  *	%NL80211_ATTR_AUTH_TYPE, %NL80211_ATTR_INACTIVITY_TIMEOUT,
+  *	%NL80211_ATTR_ACL_POLICY and %NL80211_ATTR_MAC_ADDRS.
+@@ -429,23 +438,19 @@
+  *	%NL80211_ATTR_REASON_CODE can optionally be used to specify which type
+  *	of disconnection indication should be sent to the station
+  *	(Deauthentication or Disassociation frame and reason code for that
+- *	frame).
++ *	frame). %NL80211_ATTR_MLO_LINK_ID can be used optionally to remove
++ *	stations connected and using at least that link as one of its links.
+  *
+  * @NL80211_CMD_GET_MPATH: Get mesh path attributes for mesh path to
+- * 	destination %NL80211_ATTR_MAC on the interface identified by
+- * 	%NL80211_ATTR_IFINDEX.
++ *	destination %NL80211_ATTR_MAC on the interface identified by
++ *	%NL80211_ATTR_IFINDEX.
+  * @NL80211_CMD_SET_MPATH:  Set mesh path attributes for mesh path to
+- * 	destination %NL80211_ATTR_MAC on the interface identified by
+- * 	%NL80211_ATTR_IFINDEX.
++ *	destination %NL80211_ATTR_MAC on the interface identified by
++ *	%NL80211_ATTR_IFINDEX.
+  * @NL80211_CMD_NEW_MPATH: Create a new mesh path for the destination given by
+  *	%NL80211_ATTR_MAC via %NL80211_ATTR_MPATH_NEXT_HOP.
+  * @NL80211_CMD_DEL_MPATH: Delete a mesh path to the destination given by
+  *	%NL80211_ATTR_MAC.
+- * @NL80211_CMD_NEW_PATH: Add a mesh path with given attributes to the
+- *	interface identified by %NL80211_ATTR_IFINDEX.
+- * @NL80211_CMD_DEL_PATH: Remove a mesh path identified by %NL80211_ATTR_MAC
+- *	or, if no MAC address given, all mesh paths, on the interface identified
+- *	by %NL80211_ATTR_IFINDEX.
+  * @NL80211_CMD_SET_BSS: Set BSS attributes for BSS identified by
+  *	%NL80211_ATTR_IFINDEX.
+  *
+@@ -466,15 +471,15 @@
+  *	after being queried by the kernel. CRDA replies by sending a regulatory
+  *	domain structure which consists of %NL80211_ATTR_REG_ALPHA set to our
+  *	current alpha2 if it found a match. It also provides
+- * 	NL80211_ATTR_REG_RULE_FLAGS, and a set of regulatory rules. Each
+- * 	regulatory rule is a nested set of attributes  given by
+- * 	%NL80211_ATTR_REG_RULE_FREQ_[START|END] and
+- * 	%NL80211_ATTR_FREQ_RANGE_MAX_BW with an attached power rule given by
+- * 	%NL80211_ATTR_REG_RULE_POWER_MAX_ANT_GAIN and
+- * 	%NL80211_ATTR_REG_RULE_POWER_MAX_EIRP.
++ *	NL80211_ATTR_REG_RULE_FLAGS, and a set of regulatory rules. Each
++ *	regulatory rule is a nested set of attributes  given by
++ *	%NL80211_ATTR_REG_RULE_FREQ_[START|END] and
++ *	%NL80211_ATTR_FREQ_RANGE_MAX_BW with an attached power rule given by
++ *	%NL80211_ATTR_REG_RULE_POWER_MAX_ANT_GAIN and
++ *	%NL80211_ATTR_REG_RULE_POWER_MAX_EIRP.
+  * @NL80211_CMD_REQ_SET_REG: ask the wireless core to set the regulatory domain
+- * 	to the specified ISO/IEC 3166-1 alpha2 country code. The core will
+- * 	store this as a valid request and then query userspace for it.
++ *	to the specified ISO/IEC 3166-1 alpha2 country code. The core will
++ *	store this as a valid request and then query userspace for it.
+  *
+  * @NL80211_CMD_GET_MESH_CONFIG: Get mesh networking properties for the
+  *	interface identified by %NL80211_ATTR_IFINDEX
+@@ -512,7 +517,7 @@
+  *	%NL80211_ATTR_SCHED_SCAN_PLANS. If %NL80211_ATTR_SCHED_SCAN_PLANS is
+  *	not specified and only %NL80211_ATTR_SCHED_SCAN_INTERVAL is specified,
+  *	scheduled scan will run in an infinite loop with the specified interval.
+- *	These attributes are mutually exculsive,
++ *	These attributes are mutually exclusive,
+  *	i.e. NL80211_ATTR_SCHED_SCAN_INTERVAL must not be passed if
+  *	NL80211_ATTR_SCHED_SCAN_PLANS is defined.
+  *	If for some reason scheduled scan is aborted by the driver, all scan
+@@ -543,7 +548,7 @@
+  *	%NL80211_CMD_STOP_SCHED_SCAN command is received or when the interface
+  *	is brought down while a scheduled scan was running.
+  *
+- * @NL80211_CMD_GET_SURVEY: get survey resuls, e.g. channel occupation
++ * @NL80211_CMD_GET_SURVEY: get survey results, e.g. channel occupation
+  *      or noise level
+  * @NL80211_CMD_NEW_SURVEY_RESULTS: survey data notification (as a reply to
+  *	NL80211_CMD_GET_SURVEY and on the "scan" multicast group)
+@@ -554,40 +559,41 @@
+  *	using %NL80211_ATTR_SSID, %NL80211_ATTR_FILS_CACHE_ID,
+  *	%NL80211_ATTR_PMKID, and %NL80211_ATTR_PMK in case of FILS
+  *	authentication where %NL80211_ATTR_FILS_CACHE_ID is the identifier
+- *	advertized by a FILS capable AP identifying the scope of PMKSA in an
++ *	advertised by a FILS capable AP identifying the scope of PMKSA in an
+  *	ESS.
+  * @NL80211_CMD_DEL_PMKSA: Delete a PMKSA cache entry, using %NL80211_ATTR_MAC
+  *	(for the BSSID) and %NL80211_ATTR_PMKID or using %NL80211_ATTR_SSID,
+  *	%NL80211_ATTR_FILS_CACHE_ID, and %NL80211_ATTR_PMKID in case of FILS
+- *	authentication.
++ *	authentication. Additionally in case of SAE offload and OWE offloads
++ *	PMKSA entry can be deleted using %NL80211_ATTR_SSID.
+  * @NL80211_CMD_FLUSH_PMKSA: Flush all PMKSA cache entries.
+  *
+  * @NL80211_CMD_REG_CHANGE: indicates to userspace the regulatory domain
+- * 	has been changed and provides details of the request information
+- * 	that caused the change such as who initiated the regulatory request
+- * 	(%NL80211_ATTR_REG_INITIATOR), the wiphy_idx
+- * 	(%NL80211_ATTR_REG_ALPHA2) on which the request was made from if
+- * 	the initiator was %NL80211_REGDOM_SET_BY_COUNTRY_IE or
+- * 	%NL80211_REGDOM_SET_BY_DRIVER, the type of regulatory domain
+- * 	set (%NL80211_ATTR_REG_TYPE), if the type of regulatory domain is
+- * 	%NL80211_REG_TYPE_COUNTRY the alpha2 to which we have moved on
+- * 	to (%NL80211_ATTR_REG_ALPHA2).
++ *	has been changed and provides details of the request information
++ *	that caused the change such as who initiated the regulatory request
++ *	(%NL80211_ATTR_REG_INITIATOR), the wiphy_idx
++ *	(%NL80211_ATTR_REG_ALPHA2) on which the request was made from if
++ *	the initiator was %NL80211_REGDOM_SET_BY_COUNTRY_IE or
++ *	%NL80211_REGDOM_SET_BY_DRIVER, the type of regulatory domain
++ *	set (%NL80211_ATTR_REG_TYPE), if the type of regulatory domain is
++ *	%NL80211_REG_TYPE_COUNTRY the alpha2 to which we have moved on
++ *	to (%NL80211_ATTR_REG_ALPHA2).
+  * @NL80211_CMD_REG_BEACON_HINT: indicates to userspace that an AP beacon
+- * 	has been found while world roaming thus enabling active scan or
+- * 	any mode of operation that initiates TX (beacons) on a channel
+- * 	where we would not have been able to do either before. As an example
+- * 	if you are world roaming (regulatory domain set to world or if your
+- * 	driver is using a custom world roaming regulatory domain) and while
+- * 	doing a passive scan on the 5 GHz band you find an AP there (if not
+- * 	on a DFS channel) you will now be able to actively scan for that AP
+- * 	or use AP mode on your card on that same channel. Note that this will
+- * 	never be used for channels 1-11 on the 2 GHz band as they are always
+- * 	enabled world wide. This beacon hint is only sent if your device had
+- * 	either disabled active scanning or beaconing on a channel. We send to
+- * 	userspace the wiphy on which we removed a restriction from
+- * 	(%NL80211_ATTR_WIPHY) and the channel on which this occurred
+- * 	before (%NL80211_ATTR_FREQ_BEFORE) and after (%NL80211_ATTR_FREQ_AFTER)
+- * 	the beacon hint was processed.
++ *	has been found while world roaming thus enabling active scan or
++ *	any mode of operation that initiates TX (beacons) on a channel
++ *	where we would not have been able to do either before. As an example
++ *	if you are world roaming (regulatory domain set to world or if your
++ *	driver is using a custom world roaming regulatory domain) and while
++ *	doing a passive scan on the 5 GHz band you find an AP there (if not
++ *	on a DFS channel) you will now be able to actively scan for that AP
++ *	or use AP mode on your card on that same channel. Note that this will
++ *	never be used for channels 1-11 on the 2 GHz band as they are always
++ *	enabled world wide. This beacon hint is only sent if your device had
++ *	either disabled active scanning or beaconing on a channel. We send to
++ *	userspace the wiphy on which we removed a restriction from
++ *	(%NL80211_ATTR_WIPHY) and the channel on which this occurred
++ *	before (%NL80211_ATTR_FREQ_BEFORE) and after (%NL80211_ATTR_FREQ_AFTER)
++ *	the beacon hint was processed.
+  *
+  * @NL80211_CMD_AUTHENTICATE: authentication request and notification.
+  *	This command is used both as a command (request to authenticate) and
+@@ -598,7 +604,7 @@
+  *	BSSID in case of station mode). %NL80211_ATTR_SSID is used to specify
+  *	the SSID (mainly for association, but is included in authentication
+  *	request, too, to help BSS selection. %NL80211_ATTR_WIPHY_FREQ +
+- *	%NL80211_ATTR_WIPHY_FREQ_OFFSET is used to specify the frequence of the
++ *	%NL80211_ATTR_WIPHY_FREQ_OFFSET is used to specify the frequency of the
+  *	channel in MHz. %NL80211_ATTR_AUTH_TYPE is used to specify the
+  *	authentication type. %NL80211_ATTR_IE is used to define IEs
+  *	(VendorSpecificInfo, but also including RSN IE and FT IEs) to be added
+@@ -807,7 +813,7 @@
+  *	reached.
+  * @NL80211_CMD_SET_CHANNEL: Set the channel (using %NL80211_ATTR_WIPHY_FREQ
+  *	and the attributes determining channel width) the given interface
+- *	(identifed by %NL80211_ATTR_IFINDEX) shall operate on.
++ *	(identified by %NL80211_ATTR_IFINDEX) shall operate on.
+  *	In case multiple channels are supported by the device, the mechanism
+  *	with which it switches channels is implementation-defined.
+  *	When a monitor interface is given, it can only switch channel while
+@@ -879,7 +885,7 @@
+  *	inform userspace of the new replay counter.
+  *
+  * @NL80211_CMD_PMKSA_CANDIDATE: This is used as an event to inform userspace
+- *	of PMKSA caching dandidates.
++ *	of PMKSA caching candidates.
+  *
+  * @NL80211_CMD_TDLS_OPER: Perform a high-level TDLS command (e.g. link setup).
+  *	In addition, this can be used as an event to request userspace to take
+@@ -915,7 +921,7 @@
+  *
+  * @NL80211_CMD_PROBE_CLIENT: Probe an associated station on an AP interface
+  *	by sending a null data frame to it and reporting when the frame is
+- *	acknowleged. This is used to allow timing out inactive clients. Uses
++ *	acknowledged. This is used to allow timing out inactive clients. Uses
+  *	%NL80211_ATTR_IFINDEX and %NL80211_ATTR_MAC. The command returns a
+  *	direct reply with an %NL80211_ATTR_COOKIE that is later used to match
+  *	up the event with the request. The event includes the same data and
+@@ -1109,7 +1115,7 @@
+  *	current configuration is not changed.  If it is present but
+  *	set to zero, the configuration is changed to don't-care
+  *	(i.e. the device can decide what to do).
+- * @NL80211_CMD_NAN_FUNC_MATCH: Notification sent when a match is reported.
++ * @NL80211_CMD_NAN_MATCH: Notification sent when a match is reported.
+  *	This will contain a %NL80211_ATTR_NAN_MATCH nested attribute and
+  *	%NL80211_ATTR_COOKIE.
+  *
+@@ -1126,11 +1132,15 @@
+  * @NL80211_CMD_DEL_PMK: For offloaded 4-Way handshake, delete the previously
+  *	configured PMK for the authenticator address identified by
+  *	%NL80211_ATTR_MAC.
+- * @NL80211_CMD_PORT_AUTHORIZED: An event that indicates an 802.1X FT roam was
+- *	completed successfully. Drivers that support 4 way handshake offload
+- *	should send this event after indicating 802.1X FT assocation with
+- *	%NL80211_CMD_ROAM. If the 4 way handshake failed %NL80211_CMD_DISCONNECT
+- *	should be indicated instead.
++ * @NL80211_CMD_PORT_AUTHORIZED: An event that indicates port is authorized and
++ *	open for regular data traffic. For STA/P2P-client, this event is sent
++ *	with AP MAC address and for AP/P2P-GO, the event carries the STA/P2P-
++ *	client MAC address.
++ *	Drivers that support 4 way handshake offload should send this event for
++ *	STA/P2P-client after successful 4-way HS or after 802.1X FT following
++ *	NL80211_CMD_CONNECT or NL80211_CMD_ROAM. Drivers using AP/P2P-GO 4-way
++ *	handshake offload should send this event on successful completion of
++ *	4-way handshake with the peer (STA/P2P-client).
+  * @NL80211_CMD_CONTROL_PORT_FRAME: Control Port (e.g. PAE) frame TX request
+  *	and RX notification.  This command is used both as a request to transmit
+  *	a control port frame and as a notification that a control port frame
+@@ -1314,6 +1324,15 @@
+  *	Multi-Link reconfiguration. %NL80211_ATTR_MLO_LINKS is used to provide
+  *	information about the removed STA MLD setup links.
+  *
++ * @NL80211_CMD_SET_TID_TO_LINK_MAPPING: Set the TID to Link Mapping for a
++ *      non-AP MLD station. The %NL80211_ATTR_MLO_TTLM_DLINK and
++ *      %NL80211_ATTR_MLO_TTLM_ULINK attributes are used to specify the
++ *      TID to Link mapping for downlink/uplink traffic.
++ *
++ * @NL80211_CMD_SET_S1G_RI: This command is used to enable and set the
++ *	response indication type for an S1G station. The frame type is
++ *	indicated by %NL80211_ATTR_S1G_RI_FRAME_TYPE.
++ *
+  * @NL80211_CMD_MAX: highest used command number
+  * @__NL80211_CMD_AFTER_LAST: internal use
+  */
+@@ -1569,6 +1588,10 @@ enum nl80211_commands {
+ 
+ 	NL80211_CMD_LINKS_REMOVED,
+ 
++	NL80211_CMD_SET_TID_TO_LINK_MAPPING,
++
++	NL80211_CMD_SET_S1G_RI,
++
+ 	/* add new commands above here */
+ 
+ 	/* used to define NL80211_CMD_MAX below */
+@@ -1693,21 +1716,21 @@ enum nl80211_commands {
+  *	(see &enum nl80211_plink_action).
+  * @NL80211_ATTR_MPATH_NEXT_HOP: MAC address of the next hop for a mesh path.
+  * @NL80211_ATTR_MPATH_INFO: information about a mesh_path, part of mesh path
+- * 	info given for %NL80211_CMD_GET_MPATH, nested attribute described at
++ *	info given for %NL80211_CMD_GET_MPATH, nested attribute described at
+  *	&enum nl80211_mpath_info.
+  *
+  * @NL80211_ATTR_MNTR_FLAGS: flags, nested element with NLA_FLAG attributes of
+  *      &enum nl80211_mntr_flags.
+  *
+  * @NL80211_ATTR_REG_ALPHA2: an ISO-3166-alpha2 country code for which the
+- * 	current regulatory domain should be set to or is already set to.
+- * 	For example, 'CR', for Costa Rica. This attribute is used by the kernel
+- * 	to query the CRDA to retrieve one regulatory domain. This attribute can
+- * 	also be used by userspace to query the kernel for the currently set
+- * 	regulatory domain. We chose an alpha2 as that is also used by the
+- * 	IEEE-802.11 country information element to identify a country.
+- * 	Users can also simply ask the wireless core to set regulatory domain
+- * 	to a specific alpha2.
++ *	current regulatory domain should be set to or is already set to.
++ *	For example, 'CR', for Costa Rica. This attribute is used by the kernel
++ *	to query the CRDA to retrieve one regulatory domain. This attribute can
++ *	also be used by userspace to query the kernel for the currently set
++ *	regulatory domain. We chose an alpha2 as that is also used by the
++ *	IEEE-802.11 country information element to identify a country.
++ *	Users can also simply ask the wireless core to set regulatory domain
++ *	to a specific alpha2.
+  * @NL80211_ATTR_REG_RULES: a nested array of regulatory domain regulatory
+  *	rules.
+  *
+@@ -1750,9 +1773,9 @@ enum nl80211_commands {
+  * @NL80211_ATTR_BSS: scan result BSS
+  *
+  * @NL80211_ATTR_REG_INITIATOR: indicates who requested the regulatory domain
+- * 	currently in effect. This could be any of the %NL80211_REGDOM_SET_BY_*
++ *	currently in effect. This could be any of the %NL80211_REGDOM_SET_BY_*
+  * @NL80211_ATTR_REG_TYPE: indicates the type of the regulatory domain currently
+- * 	set. This can be one of the nl80211_reg_type (%NL80211_REGDOM_TYPE_*)
++ *	set. This can be one of the nl80211_reg_type (%NL80211_REGDOM_TYPE_*)
+  *
+  * @NL80211_ATTR_SUPPORTED_COMMANDS: wiphy attribute that specifies
+  *	an array of command numbers (i.e. a mapping index to command number)
+@@ -1771,15 +1794,15 @@ enum nl80211_commands {
+  *	a u32
+  *
+  * @NL80211_ATTR_FREQ_BEFORE: A channel which has suffered a regulatory change
+- * 	due to considerations from a beacon hint. This attribute reflects
+- * 	the state of the channel _before_ the beacon hint processing. This
+- * 	attributes consists of a nested attribute containing
+- * 	NL80211_FREQUENCY_ATTR_*
++ *	due to considerations from a beacon hint. This attribute reflects
++ *	the state of the channel _before_ the beacon hint processing. This
++ *	attributes consists of a nested attribute containing
++ *	NL80211_FREQUENCY_ATTR_*
+  * @NL80211_ATTR_FREQ_AFTER: A channel which has suffered a regulatory change
+- * 	due to considerations from a beacon hint. This attribute reflects
+- * 	the state of the channel _after_ the beacon hint processing. This
+- * 	attributes consists of a nested attribute containing
+- * 	NL80211_FREQUENCY_ATTR_*
++ *	due to considerations from a beacon hint. This attribute reflects
++ *	the state of the channel _after_ the beacon hint processing. This
++ *	attributes consists of a nested attribute containing
++ *	NL80211_FREQUENCY_ATTR_*
+  *
+  * @NL80211_ATTR_CIPHER_SUITES: a set of u32 values indicating the supported
+  *	cipher suites
+@@ -1826,7 +1849,7 @@ enum nl80211_commands {
+  *	using %CMD_CONTROL_PORT_FRAME.  If control port routing over NL80211 is
+  *	to be used then userspace must also use the %NL80211_ATTR_SOCKET_OWNER
+  *	flag. When used with %NL80211_ATTR_CONTROL_PORT_NO_PREAUTH, pre-auth
+- *	frames are not forwared over the control port.
++ *	frames are not forwarded over the control port.
+  *
+  * @NL80211_ATTR_TESTDATA: Testmode data blob, passed through to the driver.
+  *	We recommend using nested, driver-specific attributes within this.
+@@ -1840,12 +1863,6 @@ enum nl80211_commands {
+  *	that protected APs should be used. This is also used with NEW_BEACON to
+  *	indicate that the BSS is to use protection.
+  *
+- * @NL80211_ATTR_CIPHERS_PAIRWISE: Used with CONNECT, ASSOCIATE, and NEW_BEACON
+- *	to indicate which unicast key ciphers will be used with the connection
+- *	(an array of u32).
+- * @NL80211_ATTR_CIPHER_GROUP: Used with CONNECT, ASSOCIATE, and NEW_BEACON to
+- *	indicate which group key cipher will be used with the connection (a
+- *	u32).
+  * @NL80211_ATTR_WPA_VERSIONS: Used with CONNECT, ASSOCIATE, and NEW_BEACON to
+  *	indicate which WPA version(s) the AP we want to associate with is using
+  *	(a u32 with flags from &enum nl80211_wpa_versions).
+@@ -1876,6 +1893,7 @@ enum nl80211_commands {
+  *	with %NL80211_KEY_* sub-attributes
+  *
+  * @NL80211_ATTR_PID: Process ID of a network namespace.
++ * @NL80211_ATTR_NETNS_FD: File descriptor of a network namespace.
+  *
+  * @NL80211_ATTR_GENERATION: Used to indicate consistent snapshots for
+  *	dumps. This number increases whenever the object list being
+@@ -1930,6 +1948,7 @@ enum nl80211_commands {
+  *
+  * @NL80211_ATTR_ACK: Flag attribute indicating that the frame was
+  *	acknowledged by the recipient.
++ * @NL80211_ATTR_ACK_SIGNAL: Station's ack signal strength (s32)
+  *
+  * @NL80211_ATTR_PS_STATE: powersave state, using &enum nl80211_ps_state values.
+  *
+@@ -1963,10 +1982,10 @@ enum nl80211_commands {
+  *	bit. Depending on which antennas are selected in the bitmap, 802.11n
+  *	drivers can derive which chainmasks to use (if all antennas belonging to
+  *	a particular chain are disabled this chain should be disabled) and if
+- *	a chain has diversity antennas wether diversity should be used or not.
++ *	a chain has diversity antennas whether diversity should be used or not.
+  *	HT capabilities (STBC, TX Beamforming, Antenna selection) can be
+  *	derived from the available chains after applying the antenna mask.
+- *	Non-802.11n drivers can derive wether to use diversity or not.
++ *	Non-802.11n drivers can derive whether to use diversity or not.
+  *	Drivers may reject configurations or RX/TX mask combinations they cannot
+  *	support by returning -EINVAL.
+  *
+@@ -2039,6 +2058,10 @@ enum nl80211_commands {
+  * @NL80211_ATTR_INTERFACE_COMBINATIONS: Nested attribute listing the supported
+  *	interface combinations. In each nested item, it contains attributes
+  *	defined in &enum nl80211_if_combination_attrs.
++ *	If the wiphy uses multiple radios (@NL80211_ATTR_WIPHY_RADIOS is set),
++ *	this attribute contains the interface combinations of the first radio.
++ *	See @NL80211_ATTR_WIPHY_INTERFACE_COMBINATIONS for the global wiphy
++ *	combinations for the sum of all radios.
+  * @NL80211_ATTR_SOFTWARE_IFTYPES: Nested attribute (just like
+  *	%NL80211_ATTR_SUPPORTED_IFTYPES) containing the interface types that
+  *	are managed in software: interfaces of these types aren't subject to
+@@ -2127,6 +2150,9 @@ enum nl80211_commands {
+  * @NL80211_ATTR_DISABLE_HE: Force HE capable interfaces to disable
+  *      this feature during association. This is a flag attribute.
+  *	Currently only supported in mac80211 drivers.
++ * @NL80211_ATTR_DISABLE_EHT: Force EHT capable interfaces to disable
++ *      this feature during association. This is a flag attribute.
++ *	Currently only supported in mac80211 drivers.
+  * @NL80211_ATTR_HT_CAPABILITY_MASK: Specify which bits of the
+  *      ATTR_HT_CAPABILITY to which attention should be paid.
+  *      Currently, only mac80211 NICs support this feature.
+@@ -2136,6 +2162,12 @@ enum nl80211_commands {
+  *      All values are treated as suggestions and may be ignored
+  *      by the driver as required.  The actual values may be seen in
+  *      the station debugfs ht_caps file.
++ * @NL80211_ATTR_VHT_CAPABILITY_MASK: Specify which bits of the
++ *      ATTR_VHT_CAPABILITY to which attention should be paid.
++ *      Currently, only mac80211 NICs support this feature.
++ *      All values are treated as suggestions and may be ignored
++ *      by the driver as required.  The actual values may be seen in
++ *      the station debugfs vht_caps file.
+  *
+  * @NL80211_ATTR_DFS_REGION: region for regulatory rules which this country
+  *    abides to when initiating radiation on DFS channels. A country maps
+@@ -2239,7 +2271,8 @@ enum nl80211_commands {
+  * @NL80211_ATTR_PEER_AID: Association ID for the peer TDLS station (u16).
+  *	This is similar to @NL80211_ATTR_STA_AID but with a difference of being
+  *	allowed to be used with the first @NL80211_CMD_SET_STATION command to
+- *	update a TDLS peer STA entry.
++ *	update a TDLS peer STA entry. For S1G interfaces, this is limited to
++ *	1600 for the current mac80211 implementation.
+  *
+  * @NL80211_ATTR_COALESCE_RULE: Coalesce rule information.
+  *
+@@ -2394,7 +2427,7 @@ enum nl80211_commands {
+  *	scheduled scan is started.  Or the delay before a WoWLAN
+  *	net-detect scan is started, counting from the moment the
+  *	system is suspended.  This value is a u32, in seconds.
+-
++ *
+  * @NL80211_ATTR_REG_INDOOR: flag attribute, if set indicates that the device
+  *      is operating in an indoor environment.
+  *
+@@ -2536,7 +2569,7 @@ enum nl80211_commands {
+  *	from successful FILS authentication and is used with
+  *	%NL80211_CMD_CONNECT.
+  *
+- * @NL80211_ATTR_FILS_CACHE_ID: A 2-octet identifier advertized by a FILS AP
++ * @NL80211_ATTR_FILS_CACHE_ID: A 2-octet identifier advertised by a FILS AP
+  *	identifying the scope of PMKSAs. This is used with
+  *	@NL80211_CMD_SET_PMKSA and @NL80211_CMD_DEL_PMKSA.
+  *
+@@ -2690,11 +2723,13 @@ enum nl80211_commands {
+  *
+  * @NL80211_ATTR_FILS_DISCOVERY: Optional parameter to configure FILS
+  *	discovery. It is a nested attribute, see
+- *	&enum nl80211_fils_discovery_attributes.
++ *	&enum nl80211_fils_discovery_attributes. Userspace should pass an empty
++ *	nested attribute to disable this feature and delete the templates.
+  *
+  * @NL80211_ATTR_UNSOL_BCAST_PROBE_RESP: Optional parameter to configure
+  *	unsolicited broadcast probe response. It is a nested attribute, see
+- *	&enum nl80211_unsol_bcast_probe_resp_attributes.
++ *	&enum nl80211_unsol_bcast_probe_resp_attributes. Userspace should pass an empty
++ *	nested attribute to disable this feature and delete the templates.
+  *
+  * @NL80211_ATTR_S1G_CAPABILITY: S1G Capability information element (from
+  *	association request when used with NL80211_CMD_NEW_STATION)
+@@ -2815,6 +2850,57 @@ enum nl80211_commands {
+  * @NL80211_ATTR_MLO_LINK_DISABLED: Flag attribute indicating that the link is
+  *	disabled.
+  *
++ * @NL80211_ATTR_BSS_DUMP_INCLUDE_USE_DATA: Include BSS usage data, i.e.
++ *	include BSSes that can only be used in restricted scenarios and/or
++ *	cannot be used at all.
++ *
++ * @NL80211_ATTR_MLO_TTLM_DLINK: Binary attribute specifying the downlink TID to
++ *      link mapping. The length is 8 * sizeof(u16). For each TID the link
++ *      mapping is as defined in section 9.4.2.314 (TID-To-Link Mapping element)
++ *      in Draft P802.11be_D4.0.
++ * @NL80211_ATTR_MLO_TTLM_ULINK: Binary attribute specifying the uplink TID to
++ *      link mapping. The length is 8 * sizeof(u16). For each TID the link
++ *      mapping is as defined in section 9.4.2.314 (TID-To-Link Mapping element)
++ *      in Draft P802.11be_D4.0.
++ *
++ * @NL80211_ATTR_ASSOC_SPP_AMSDU: flag attribute used with
++ *	%NL80211_CMD_ASSOCIATE indicating the SPP A-MSDUs
++ *	are used on this connection
++ *
++ * @NL80211_ATTR_WIPHY_RADIOS: Nested attribute describing physical radios
++ *	belonging to this wiphy. See &enum nl80211_wiphy_radio_attrs.
++ *
++ * @NL80211_ATTR_WIPHY_INTERFACE_COMBINATIONS: Nested attribute listing the
++ *	supported interface combinations for all radios combined. In each
++ *	nested item, it contains attributes defined in
++ *	&enum nl80211_if_combination_attrs.
++ *
++ * @NL80211_ATTR_VIF_RADIO_MASK: Bitmask of allowed radios (u32).
++ *	A value of 0 means all radios.
++ *
++ * @NL80211_ATTR_S1G_LONG_BEACON_PERIOD: (u8) Integer attribute that represents
++ *	the number of beacon intervals between each long beacon transmission
++ *	for an S1G BSS with short beaconing enabled. This is a required
++ *	attribute for initialising an S1G short beaconing BSS. When updating
++ *	the short beacon data, this is not required. It has a minimum value of
++ *	2 (i.e 2 beacon intervals).
++ *
++ * @NL80211_ATTR_S1G_SHORT_BEACON: Nested attribute containing the short beacon
++ *	head and tail used to set or update the short beacon templates. When
++ *	bringing up a new interface, %NL80211_ATTR_S1G_LONG_BEACON_PERIOD is
++ *	required alongside this attribute. Refer to
++ *	@enum nl80211_s1g_short_beacon_attrs for the attribute definitions.
++ *
++ * @NL80211_ATTR_S1G_PRIMARY_2MHZ: flag attribute indicating that the S1G
++ *	primary channel is 2 MHz wide, and the control channel designates
++ *	the 1 MHz primary subchannel within that 2 MHz primary.
++ *
++ * @NL80211_ATTR_S1G_RI_FRAME_TYPE: (u8) Integer attibute used with
++ *	%NL80211_CMD_SET_S1G_RI that represents the RID
++ *	(Response Indication Deferral) information distributed by
++ *	an S1G STA in order to protect the response frame, which is
++ *	expected a SIFS time after the frame that elicits that response.
++ *
+  * @NUM_NL80211_ATTR: total number of nl80211_attrs available
+  * @NL80211_ATTR_MAX: highest attribute number currently defined
+  * @__NL80211_ATTR_AFTER_LAST: internal use
+@@ -3353,6 +3439,25 @@ enum nl80211_attrs {
+ 
+ 	NL80211_ATTR_MLO_LINK_DISABLED,
+ 
++	NL80211_ATTR_BSS_DUMP_INCLUDE_USE_DATA,
++
++	NL80211_ATTR_MLO_TTLM_DLINK,
++	NL80211_ATTR_MLO_TTLM_ULINK,
++
++	NL80211_ATTR_ASSOC_SPP_AMSDU,
++
++	NL80211_ATTR_WIPHY_RADIOS,
++	NL80211_ATTR_WIPHY_INTERFACE_COMBINATIONS,
++
++	NL80211_ATTR_VIF_RADIO_MASK,
++
++	NL80211_ATTR_S1G_LONG_BEACON_PERIOD,
++	NL80211_ATTR_S1G_SHORT_BEACON,
++
++	NL80211_ATTR_S1G_PRIMARY_2MHZ,
++
++	NL80211_ATTR_S1G_RI_FRAME_TYPE,
++
+ 	/* add attributes here, update the policy in nl80211.c */
+ 
+ 	__NL80211_ATTR_AFTER_LAST,
+@@ -3493,6 +3598,7 @@ enum nl80211_iftype {
+  * @NL80211_STA_FLAG_ASSOCIATED: station is associated; used with drivers
+  *	that support %NL80211_FEATURE_FULL_AP_CLIENT_STATE to transition a
+  *	previously added station into associated state
++ * @NL80211_STA_FLAG_SPP_AMSDU: station supports SPP A-MSDUs
+  * @NL80211_STA_FLAG_MAX: highest station flag number currently defined
+  * @__NL80211_STA_FLAG_AFTER_LAST: internal use
+  */
+@@ -3505,6 +3611,7 @@ enum nl80211_sta_flags {
+ 	NL80211_STA_FLAG_AUTHENTICATED,
+ 	NL80211_STA_FLAG_TDLS_PEER,
+ 	NL80211_STA_FLAG_ASSOCIATED,
++	NL80211_STA_FLAG_SPP_AMSDU,
+ 
+ 	/* keep last */
+ 	__NL80211_STA_FLAG_AFTER_LAST,
+@@ -3515,7 +3622,7 @@ enum nl80211_sta_flags {
+  * enum nl80211_sta_p2p_ps_status - station support of P2P PS
+  *
+  * @NL80211_P2P_PS_UNSUPPORTED: station doesn't support P2P PS mechanism
+- * @@NL80211_P2P_PS_SUPPORTED: station supports P2P PS mechanism
++ * @NL80211_P2P_PS_SUPPORTED: station supports P2P PS mechanism
+  * @NUM_NL80211_P2P_PS_STATUS: number of values
+  */
+ enum nl80211_sta_p2p_ps_status {
+@@ -3553,9 +3660,9 @@ enum nl80211_he_gi {
+ 
+ /**
+  * enum nl80211_he_ltf - HE long training field
+- * @NL80211_RATE_INFO_HE_1xLTF: 3.2 usec
+- * @NL80211_RATE_INFO_HE_2xLTF: 6.4 usec
+- * @NL80211_RATE_INFO_HE_4xLTF: 12.8 usec
++ * @NL80211_RATE_INFO_HE_1XLTF: 3.2 usec
++ * @NL80211_RATE_INFO_HE_2XLTF: 6.4 usec
++ * @NL80211_RATE_INFO_HE_4XLTF: 12.8 usec
+  */
+ enum nl80211_he_ltf {
+ 	NL80211_RATE_INFO_HE_1XLTF,
+@@ -3670,7 +3777,7 @@ enum nl80211_eht_ru_alloc {
+  * @NL80211_RATE_INFO_HE_GI: HE guard interval identifier
+  *	(u8, see &enum nl80211_he_gi)
+  * @NL80211_RATE_INFO_HE_DCM: HE DCM value (u8, 0/1)
+- * @NL80211_RATE_INFO_RU_ALLOC: HE RU allocation, if not present then
++ * @NL80211_RATE_INFO_HE_RU_ALLOC: HE RU allocation, if not present then
+  *	non-OFDMA was used (u8, see &enum nl80211_he_ru_alloc)
+  * @NL80211_RATE_INFO_320_MHZ_WIDTH: 320 MHz bitrate
+  * @NL80211_RATE_INFO_EHT_MCS: EHT MCS index (u8, 0-15)
+@@ -3773,7 +3880,7 @@ enum nl80211_sta_bss_param {
+  *	(u64, to this station)
+  * @NL80211_STA_INFO_SIGNAL: signal strength of last received PPDU (u8, dBm)
+  * @NL80211_STA_INFO_TX_BITRATE: current unicast tx rate, nested attribute
+- * 	containing info as possible, see &enum nl80211_rate_info
++ *	containing info as possible, see &enum nl80211_rate_info
+  * @NL80211_STA_INFO_RX_PACKETS: total received packet (MSDUs and MMPDUs)
+  *	(u32, from this station)
+  * @NL80211_STA_INFO_TX_PACKETS: total transmitted packets (MSDUs and MMPDUs)
+@@ -3802,8 +3909,8 @@ enum nl80211_sta_bss_param {
+  *	Contains a nested array of signal strength attributes (u8, dBm)
+  * @NL80211_STA_INFO_CHAIN_SIGNAL_AVG: per-chain signal strength average
+  *	Same format as NL80211_STA_INFO_CHAIN_SIGNAL.
+- * @NL80211_STA_EXPECTED_THROUGHPUT: expected throughput considering also the
+- *	802.11 header (u32, kbps)
++ * @NL80211_STA_INFO_EXPECTED_THROUGHPUT: expected throughput considering also
++ *	the 802.11 header (u32, kbps)
+  * @NL80211_STA_INFO_RX_DROP_MISC: RX packets dropped for unspecified reasons
+  *	(u64)
+  * @NL80211_STA_INFO_BEACON_RX: number of beacons received from this peer (u64)
+@@ -3989,7 +4096,7 @@ enum nl80211_mpath_flags {
+  * @NL80211_MPATH_INFO_METRIC: metric (cost) of this mesh path
+  * @NL80211_MPATH_INFO_EXPTIME: expiration time for the path, in msec from now
+  * @NL80211_MPATH_INFO_FLAGS: mesh path flags, enumerated in
+- * 	&enum nl80211_mpath_flags;
++ *	&enum nl80211_mpath_flags;
+  * @NL80211_MPATH_INFO_DISCOVERY_TIMEOUT: total path discovery timeout, in msec
+  * @NL80211_MPATH_INFO_DISCOVERY_RETRIES: mesh path discovery retries
+  * @NL80211_MPATH_INFO_HOP_COUNT: hop count to destination
+@@ -4129,7 +4236,7 @@ enum nl80211_band_attr {
+  * @NL80211_WMMR_CW_MAX: Maximum contention window slot.
+  * @NL80211_WMMR_AIFSN: Arbitration Inter Frame Space.
+  * @NL80211_WMMR_TXOP: Maximum allowed tx operation time.
+- * @nl80211_WMMR_MAX: highest possible wmm rule.
++ * @NL80211_WMMR_MAX: highest possible wmm rule.
+  * @__NL80211_WMMR_LAST: Internal use.
+  */
+ enum nl80211_wmm_rule {
+@@ -4151,15 +4258,16 @@ enum nl80211_wmm_rule {
+  * @NL80211_FREQUENCY_ATTR_DISABLED: Channel is disabled in current
+  *	regulatory domain.
+  * @NL80211_FREQUENCY_ATTR_NO_IR: no mechanisms that initiate radiation
+- * 	are permitted on this channel, this includes sending probe
+- * 	requests, or modes of operation that require beaconing.
++ *	are permitted on this channel, this includes sending probe
++ *	requests, or modes of operation that require beaconing.
++ * @__NL80211_FREQUENCY_ATTR_NO_IBSS: obsolete, same as _NO_IR
+  * @NL80211_FREQUENCY_ATTR_RADAR: Radar detection is mandatory
+  *	on this channel in current regulatory domain.
+  * @NL80211_FREQUENCY_ATTR_MAX_TX_POWER: Maximum transmission power in mBm
+  *	(100 * dBm).
+  * @NL80211_FREQUENCY_ATTR_DFS_STATE: current state for DFS
+  *	(enum nl80211_dfs_state)
+- * @NL80211_FREQUENCY_ATTR_DFS_TIME: time in miliseconds for how long
++ * @NL80211_FREQUENCY_ATTR_DFS_TIME: time in milliseconds for how long
+  *	this channel is in this DFS state.
+  * @NL80211_FREQUENCY_ATTR_NO_HT40_MINUS: HT40- isn't possible with this
+  *	channel as the control channel
+@@ -4213,6 +4321,32 @@ enum nl80211_wmm_rule {
+  *	as the primary or any of the secondary channels isn't possible
+  * @NL80211_FREQUENCY_ATTR_NO_EHT: EHT operation is not allowed on this channel
+  *	in current regulatory domain.
++ * @NL80211_FREQUENCY_ATTR_PSD: Power spectral density (in dBm) that
++ *	is allowed on this channel in current regulatory domain.
++ * @NL80211_FREQUENCY_ATTR_DFS_CONCURRENT: Operation on this channel is
++ *	allowed for peer-to-peer or adhoc communication under the control
++ *	of a DFS master which operates on the same channel (FCC-594280 D01
++ *	Section B.3). Should be used together with %NL80211_RRF_DFS only.
++ * @NL80211_FREQUENCY_ATTR_NO_6GHZ_VLP_CLIENT: Client connection to VLP AP
++ *	not allowed using this channel
++ * @NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT: Client connection to AFC AP
++ *	not allowed using this channel
++ * @NL80211_FREQUENCY_ATTR_CAN_MONITOR: This channel can be used in monitor
++ *	mode despite other (regulatory) restrictions, even if the channel is
++ *	otherwise completely disabled.
++ * @NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP: This channel can be used for a
++ *	very low power (VLP) AP, despite being NO_IR.
++ * @NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY: This channel can be active in
++ *	20 MHz bandwidth, despite being NO_IR.
++ * @NL80211_FREQUENCY_ATTR_NO_4MHZ: 4 MHz operation is not allowed on this
++ *	channel in current regulatory domain.
++ * @NL80211_FREQUENCY_ATTR_NO_8MHZ: 8 MHz operation is not allowed on this
++ *	channel in current regulatory domain.
++ * @NL80211_FREQUENCY_ATTR_NO_16MHZ: 16 MHz operation is not allowed on this
++ *	channel in current regulatory domain.
++ * @NL80211_FREQUENCY_ATTR_S1G_NO_PRIMARY: Channel is not permitted for use
++ *	as a primary channel. Does not prevent the channel from existing
++ *	as a non-primary subchannel. Only applicable to S1G channels.
+  * @NL80211_FREQUENCY_ATTR_MAX: highest frequency attribute number
+  *	currently defined
+  * @__NL80211_FREQUENCY_ATTR_AFTER_LAST: internal use
+@@ -4251,6 +4385,17 @@ enum nl80211_frequency_attr {
+ 	NL80211_FREQUENCY_ATTR_16MHZ,
+ 	NL80211_FREQUENCY_ATTR_NO_320MHZ,
+ 	NL80211_FREQUENCY_ATTR_NO_EHT,
++	NL80211_FREQUENCY_ATTR_PSD,
++	NL80211_FREQUENCY_ATTR_DFS_CONCURRENT,
++	NL80211_FREQUENCY_ATTR_NO_6GHZ_VLP_CLIENT,
++	NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT,
++	NL80211_FREQUENCY_ATTR_CAN_MONITOR,
++	NL80211_FREQUENCY_ATTR_ALLOW_6GHZ_VLP_AP,
++	NL80211_FREQUENCY_ATTR_ALLOW_20MHZ_ACTIVITY,
++	NL80211_FREQUENCY_ATTR_NO_4MHZ,
++	NL80211_FREQUENCY_ATTR_NO_8MHZ,
++	NL80211_FREQUENCY_ATTR_NO_16MHZ,
++	NL80211_FREQUENCY_ATTR_S1G_NO_PRIMARY,
+ 
+ 	/* keep last */
+ 	__NL80211_FREQUENCY_ATTR_AFTER_LAST,
+@@ -4263,6 +4408,10 @@ enum nl80211_frequency_attr {
+ #define NL80211_FREQUENCY_ATTR_NO_IR		NL80211_FREQUENCY_ATTR_NO_IR
+ #define NL80211_FREQUENCY_ATTR_GO_CONCURRENT \
+ 					NL80211_FREQUENCY_ATTR_IR_CONCURRENT
++#define NL80211_FREQUENCY_ATTR_NO_UHB_VLP_CLIENT \
++	NL80211_FREQUENCY_ATTR_NO_6GHZ_VLP_CLIENT
++#define NL80211_FREQUENCY_ATTR_NO_UHB_AFC_CLIENT \
++	NL80211_FREQUENCY_ATTR_NO_6GHZ_AFC_CLIENT
+ 
+ /**
+  * enum nl80211_bitrate_attr - bitrate attributes
+@@ -4285,16 +4434,16 @@ enum nl80211_bitrate_attr {
+ };
+ 
+ /**
+- * enum nl80211_initiator - Indicates the initiator of a reg domain request
++ * enum nl80211_reg_initiator - Indicates the initiator of a reg domain request
+  * @NL80211_REGDOM_SET_BY_CORE: Core queried CRDA for a dynamic world
+- * 	regulatory domain.
++ *	regulatory domain.
+  * @NL80211_REGDOM_SET_BY_USER: User asked the wireless core to set the
+- * 	regulatory domain.
++ *	regulatory domain.
+  * @NL80211_REGDOM_SET_BY_DRIVER: a wireless drivers has hinted to the
+- * 	wireless core it thinks its knows the regulatory domain we should be in.
++ *	wireless core it thinks its knows the regulatory domain we should be in.
+  * @NL80211_REGDOM_SET_BY_COUNTRY_IE: the wireless core has received an
+- * 	802.11 country information element with regulatory information it
+- * 	thinks we should consider. cfg80211 only processes the country
++ *	802.11 country information element with regulatory information it
++ *	thinks we should consider. cfg80211 only processes the country
+  *	code from the IE, and relies on the regulatory domain information
+  *	structure passed by userspace (CRDA) from our wireless-regdb.
+  *	If a channel is enabled but the country code indicates it should
+@@ -4313,11 +4462,11 @@ enum nl80211_reg_initiator {
+  *	to a specific country. When this is set you can count on the
+  *	ISO / IEC 3166 alpha2 country code being valid.
+  * @NL80211_REGDOM_TYPE_WORLD: the regulatory set domain is the world regulatory
+- * 	domain.
++ *	domain.
+  * @NL80211_REGDOM_TYPE_CUSTOM_WORLD: the regulatory domain set is a custom
+- * 	driver specific world regulatory domain. These do not apply system-wide
+- * 	and are only applicable to the individual devices which have requested
+- * 	them to be applied.
++ *	driver specific world regulatory domain. These do not apply system-wide
++ *	and are only applicable to the individual devices which have requested
++ *	them to be applied.
+  * @NL80211_REGDOM_TYPE_INTERSECTION: the regulatory domain set is the product
+  *	of an intersection between two regulatory domains -- the previously
+  *	set regulatory domain on the system and the last accepted regulatory
+@@ -4334,23 +4483,25 @@ enum nl80211_reg_type {
+  * enum nl80211_reg_rule_attr - regulatory rule attributes
+  * @__NL80211_REG_RULE_ATTR_INVALID: attribute number 0 is reserved
+  * @NL80211_ATTR_REG_RULE_FLAGS: a set of flags which specify additional
+- * 	considerations for a given frequency range. These are the
+- * 	&enum nl80211_reg_rule_flags.
++ *	considerations for a given frequency range. These are the
++ *	&enum nl80211_reg_rule_flags.
+  * @NL80211_ATTR_FREQ_RANGE_START: starting frequencry for the regulatory
+- * 	rule in KHz. This is not a center of frequency but an actual regulatory
+- * 	band edge.
++ *	rule in KHz. This is not a center of frequency but an actual regulatory
++ *	band edge.
+  * @NL80211_ATTR_FREQ_RANGE_END: ending frequency for the regulatory rule
+- * 	in KHz. This is not a center a frequency but an actual regulatory
+- * 	band edge.
++ *	in KHz. This is not a center a frequency but an actual regulatory
++ *	band edge.
+  * @NL80211_ATTR_FREQ_RANGE_MAX_BW: maximum allowed bandwidth for this
+  *	frequency range, in KHz.
+  * @NL80211_ATTR_POWER_RULE_MAX_ANT_GAIN: the maximum allowed antenna gain
+- * 	for a given frequency range. The value is in mBi (100 * dBi).
+- * 	If you don't have one then don't send this.
++ *	for a given frequency range. The value is in mBi (100 * dBi).
++ *	If you don't have one then don't send this.
+  * @NL80211_ATTR_POWER_RULE_MAX_EIRP: the maximum allowed EIRP for
+- * 	a given frequency range. The value is in mBm (100 * dBm).
++ *	a given frequency range. The value is in mBm (100 * dBm).
+  * @NL80211_ATTR_DFS_CAC_TIME: DFS CAC time in milliseconds.
+  *	If not present or 0 default CAC time will be used.
++ * @NL80211_ATTR_POWER_RULE_PSD: power spectral density (in dBm).
++ *	This could be negative.
+  * @NL80211_REG_RULE_ATTR_MAX: highest regulatory rule attribute number
+  *	currently defined
+  * @__NL80211_REG_RULE_ATTR_AFTER_LAST: internal use
+@@ -4368,6 +4519,8 @@ enum nl80211_reg_rule_attr {
+ 
+ 	NL80211_ATTR_DFS_CAC_TIME,
+ 
++	NL80211_ATTR_POWER_RULE_PSD,
++
+ 	/* keep last */
+ 	__NL80211_REG_RULE_ATTR_AFTER_LAST,
+ 	NL80211_REG_RULE_ATTR_MAX = __NL80211_REG_RULE_ATTR_AFTER_LAST - 1
+@@ -4396,14 +4549,7 @@ enum nl80211_reg_rule_attr {
+  *	value as specified by &struct nl80211_bss_select_rssi_adjust.
+  * @NL80211_SCHED_SCAN_MATCH_ATTR_BSSID: BSSID to be used for matching
+  *	(this cannot be used together with SSID).
+- * @NL80211_SCHED_SCAN_MATCH_PER_BAND_RSSI: Nested attribute that carries the
+- *	band specific minimum rssi thresholds for the bands defined in
+- *	enum nl80211_band. The minimum rssi threshold value(s32) specific to a
+- *	band shall be encapsulated in attribute with type value equals to one
+- *	of the NL80211_BAND_* defined in enum nl80211_band. For example, the
+- *	minimum rssi threshold value for 2.4GHZ band shall be encapsulated
+- *	within an attribute of type NL80211_BAND_2GHZ. And one or more of such
+- *	attributes will be nested within this attribute.
++ * @NL80211_SCHED_SCAN_MATCH_PER_BAND_RSSI: Obsolete
+  * @NL80211_SCHED_SCAN_MATCH_ATTR_MAX: highest scheduled scan filter
+  *	attribute number currently defined
+  * @__NL80211_SCHED_SCAN_MATCH_ATTR_AFTER_LAST: internal use
+@@ -4416,7 +4562,7 @@ enum nl80211_sched_scan_match_attr {
+ 	NL80211_SCHED_SCAN_MATCH_ATTR_RELATIVE_RSSI,
+ 	NL80211_SCHED_SCAN_MATCH_ATTR_RSSI_ADJUST,
+ 	NL80211_SCHED_SCAN_MATCH_ATTR_BSSID,
+-	NL80211_SCHED_SCAN_MATCH_PER_BAND_RSSI,
++	NL80211_SCHED_SCAN_MATCH_PER_BAND_RSSI, /* obsolete */
+ 
+ 	/* keep last */
+ 	__NL80211_SCHED_SCAN_MATCH_ATTR_AFTER_LAST,
+@@ -4438,8 +4584,9 @@ enum nl80211_sched_scan_match_attr {
+  * @NL80211_RRF_PTP_ONLY: this is only for Point To Point links
+  * @NL80211_RRF_PTMP_ONLY: this is only for Point To Multi Point links
+  * @NL80211_RRF_NO_IR: no mechanisms that initiate radiation are allowed,
+- * 	this includes probe requests or modes of operation that require
+- * 	beaconing.
++ *	this includes probe requests or modes of operation that require
++ *	beaconing.
++ * @__NL80211_RRF_NO_IBSS: obsolete, same as NO_IR
+  * @NL80211_RRF_AUTO_BW: maximum available bandwidth should be calculated
+  *	base on contiguous rules and wider channels will be allowed to cross
+  *	multiple contiguous/overlapping frequency ranges.
+@@ -4451,26 +4598,43 @@ enum nl80211_sched_scan_match_attr {
+  * @NL80211_RRF_NO_HE: HE operation not allowed
+  * @NL80211_RRF_NO_320MHZ: 320MHz operation not allowed
+  * @NL80211_RRF_NO_EHT: EHT operation not allowed
++ * @NL80211_RRF_PSD: Ruleset has power spectral density value
++ * @NL80211_RRF_DFS_CONCURRENT: Operation on this channel is allowed for
++ *	peer-to-peer or adhoc communication under the control of a DFS master
++ *	which operates on the same channel (FCC-594280 D01 Section B.3).
++ *	Should be used together with %NL80211_RRF_DFS only.
++ * @NL80211_RRF_NO_6GHZ_VLP_CLIENT: Client connection to VLP AP not allowed
++ * @NL80211_RRF_NO_6GHZ_AFC_CLIENT: Client connection to AFC AP not allowed
++ * @NL80211_RRF_ALLOW_6GHZ_VLP_AP: Very low power (VLP) AP can be permitted
++ *	despite NO_IR configuration.
++ * @NL80211_RRF_ALLOW_20MHZ_ACTIVITY: Allow activity in 20 MHz bandwidth,
++ *	despite NO_IR configuration.
+  */
+ enum nl80211_reg_rule_flags {
+-	NL80211_RRF_NO_OFDM		= 1<<0,
+-	NL80211_RRF_NO_CCK		= 1<<1,
+-	NL80211_RRF_NO_INDOOR		= 1<<2,
+-	NL80211_RRF_NO_OUTDOOR		= 1<<3,
+-	NL80211_RRF_DFS			= 1<<4,
+-	NL80211_RRF_PTP_ONLY		= 1<<5,
+-	NL80211_RRF_PTMP_ONLY		= 1<<6,
+-	NL80211_RRF_NO_IR		= 1<<7,
+-	__NL80211_RRF_NO_IBSS		= 1<<8,
+-	NL80211_RRF_AUTO_BW		= 1<<11,
+-	NL80211_RRF_IR_CONCURRENT	= 1<<12,
+-	NL80211_RRF_NO_HT40MINUS	= 1<<13,
+-	NL80211_RRF_NO_HT40PLUS		= 1<<14,
+-	NL80211_RRF_NO_80MHZ		= 1<<15,
+-	NL80211_RRF_NO_160MHZ		= 1<<16,
+-	NL80211_RRF_NO_HE		= 1<<17,
+-	NL80211_RRF_NO_320MHZ		= 1<<18,
+-	NL80211_RRF_NO_EHT		= 1<<19,
++	NL80211_RRF_NO_OFDM                 = 1 << 0,
++	NL80211_RRF_NO_CCK                  = 1 << 1,
++	NL80211_RRF_NO_INDOOR               = 1 << 2,
++	NL80211_RRF_NO_OUTDOOR              = 1 << 3,
++	NL80211_RRF_DFS                     = 1 << 4,
++	NL80211_RRF_PTP_ONLY                = 1 << 5,
++	NL80211_RRF_PTMP_ONLY               = 1 << 6,
++	NL80211_RRF_NO_IR                   = 1 << 7,
++	__NL80211_RRF_NO_IBSS               = 1 << 8,
++	NL80211_RRF_AUTO_BW                 = 1 << 11,
++	NL80211_RRF_IR_CONCURRENT           = 1 << 12,
++	NL80211_RRF_NO_HT40MINUS            = 1 << 13,
++	NL80211_RRF_NO_HT40PLUS             = 1 << 14,
++	NL80211_RRF_NO_80MHZ                = 1 << 15,
++	NL80211_RRF_NO_160MHZ               = 1 << 16,
++	NL80211_RRF_NO_HE                   = 1 << 17,
++	NL80211_RRF_NO_320MHZ               = 1 << 18,
++	NL80211_RRF_NO_EHT                  = 1 << 19,
++	NL80211_RRF_PSD                     = 1 << 20,
++	NL80211_RRF_DFS_CONCURRENT          = 1 << 21,
++	NL80211_RRF_NO_6GHZ_VLP_CLIENT      = 1 << 22,
++	NL80211_RRF_NO_6GHZ_AFC_CLIENT      = 1 << 23,
++	NL80211_RRF_ALLOW_6GHZ_VLP_AP       = 1 << 24,
++	NL80211_RRF_ALLOW_20MHZ_ACTIVITY    = 1 << 25,
+ };
+ 
+ #define NL80211_RRF_PASSIVE_SCAN	NL80211_RRF_NO_IR
+@@ -4479,6 +4643,8 @@ enum nl80211_reg_rule_flags {
+ #define NL80211_RRF_NO_HT40		(NL80211_RRF_NO_HT40MINUS |\
+ 					 NL80211_RRF_NO_HT40PLUS)
+ #define NL80211_RRF_GO_CONCURRENT	NL80211_RRF_IR_CONCURRENT
++#define NL80211_RRF_NO_UHB_VLP_CLIENT	NL80211_RRF_NO_6GHZ_VLP_CLIENT
++#define NL80211_RRF_NO_UHB_AFC_CLIENT	NL80211_RRF_NO_6GHZ_AFC_CLIENT
+ 
+ /* For backport compatibility with older userspace */
+ #define NL80211_RRF_NO_IR_ALL		(NL80211_RRF_NO_IR | __NL80211_RRF_NO_IBSS)
+@@ -4593,6 +4759,7 @@ enum nl80211_survey_info {
+  *	overrides all other flags.
+  * @NL80211_MNTR_FLAG_ACTIVE: use the configured MAC address
+  *	and ACK incoming unicast packets.
++ * @NL80211_MNTR_FLAG_SKIP_TX: do not pass local tx packets
+  *
+  * @__NL80211_MNTR_FLAG_AFTER_LAST: internal use
+  * @NL80211_MNTR_FLAG_MAX: highest possible monitor flag
+@@ -4605,6 +4772,7 @@ enum nl80211_mntr_flags {
+ 	NL80211_MNTR_FLAG_OTHER_BSS,
+ 	NL80211_MNTR_FLAG_COOK_FRAMES,
+ 	NL80211_MNTR_FLAG_ACTIVE,
++	NL80211_MNTR_FLAG_SKIP_TX,
+ 
+ 	/* keep last */
+ 	__NL80211_MNTR_FLAG_AFTER_LAST,
+@@ -4625,8 +4793,8 @@ enum nl80211_mntr_flags {
+  *	alternate between Active and Doze states, but may not wake up
+  *	for neighbor's beacons.
+  *
+- * @__NL80211_MESH_POWER_AFTER_LAST - internal use
+- * @NL80211_MESH_POWER_MAX - highest possible power save level
++ * @__NL80211_MESH_POWER_AFTER_LAST: internal use
++ * @NL80211_MESH_POWER_MAX: highest possible power save level
+  */
+ 
+ enum nl80211_mesh_power_mode {
+@@ -5007,6 +5175,36 @@ enum nl80211_bss_scan_width {
+ 	NL80211_BSS_CHAN_WIDTH_2,
+ };
+ 
++/**
++ * enum nl80211_bss_use_for - bitmap indicating possible BSS use
++ * @NL80211_BSS_USE_FOR_NORMAL: Use this BSS for normal "connection",
++ *	including IBSS/MBSS depending on the type.
++ * @NL80211_BSS_USE_FOR_MLD_LINK: This BSS can be used as a link in an
++ *	MLO connection. Note that for an MLO connection, all links including
++ *	the assoc link must have this flag set, and the assoc link must
++ *	additionally have %NL80211_BSS_USE_FOR_NORMAL set.
++ */
++enum nl80211_bss_use_for {
++	NL80211_BSS_USE_FOR_NORMAL = 1 << 0,
++	NL80211_BSS_USE_FOR_MLD_LINK = 1 << 1,
++};
++
++/**
++ * enum nl80211_bss_cannot_use_reasons - reason(s) connection to a
++ *	BSS isn't possible
++ * @NL80211_BSS_CANNOT_USE_NSTR_NONPRIMARY: NSTR nonprimary links aren't
++ *	supported by the device, and this BSS entry represents one.
++ * @NL80211_BSS_CANNOT_USE_6GHZ_PWR_MISMATCH: STA is not supporting
++ *	the AP power type (SP, VLP, AP) that the AP uses.
++ */
++enum nl80211_bss_cannot_use_reasons {
++	NL80211_BSS_CANNOT_USE_NSTR_NONPRIMARY	= 1 << 0,
++	NL80211_BSS_CANNOT_USE_6GHZ_PWR_MISMATCH	= 1 << 1,
++};
++
++#define NL80211_BSS_CANNOT_USE_UHB_PWR_MISMATCH \
++	NL80211_BSS_CANNOT_USE_6GHZ_PWR_MISMATCH
++
+ /**
+  * enum nl80211_bss - netlink attributes for a BSS
+  *
+@@ -5038,7 +5236,7 @@ enum nl80211_bss_scan_width {
+  *	elements from a Beacon frame (bin); not present if no Beacon frame has
+  *	yet been received
+  * @NL80211_BSS_CHAN_WIDTH: channel width of the control channel
+- *	(u32, enum nl80211_bss_scan_width)
++ *	(u32, enum nl80211_bss_scan_width) - No longer used!
+  * @NL80211_BSS_BEACON_TSF: TSF of the last received beacon (u64)
+  *	(not present if no beacon frame has been received yet)
+  * @NL80211_BSS_PRESP_DATA: the data in @NL80211_BSS_INFORMATION_ELEMENTS and
+@@ -5059,6 +5257,14 @@ enum nl80211_bss_scan_width {
+  * @NL80211_BSS_FREQUENCY_OFFSET: frequency offset in KHz
+  * @NL80211_BSS_MLO_LINK_ID: MLO link ID of the BSS (u8).
+  * @NL80211_BSS_MLD_ADDR: MLD address of this BSS if connected to it.
++ * @NL80211_BSS_USE_FOR: u32 bitmap attribute indicating what the BSS can be
++ *	used for, see &enum nl80211_bss_use_for.
++ * @NL80211_BSS_CANNOT_USE_REASONS: Indicates the reason that this BSS cannot
++ *	be used for all or some of the possible uses by the device reporting it,
++ *	even though its presence was detected.
++ *	This is a u64 attribute containing a bitmap of values from
++ *	&enum nl80211_cannot_use_reasons, note that the attribute may be missing
++ *	if no reasons are specified.
+  * @__NL80211_BSS_AFTER_LAST: internal
+  * @NL80211_BSS_MAX: highest BSS attribute
+  */
+@@ -5086,6 +5292,8 @@ enum nl80211_bss {
+ 	NL80211_BSS_FREQUENCY_OFFSET,
+ 	NL80211_BSS_MLO_LINK_ID,
+ 	NL80211_BSS_MLD_ADDR,
++	NL80211_BSS_USE_FOR,
++	NL80211_BSS_CANNOT_USE_REASONS,
+ 
+ 	/* keep last */
+ 	__NL80211_BSS_AFTER_LAST,
+@@ -5434,7 +5642,7 @@ enum nl80211_tx_rate_setting {
+  *	(%NL80211_TID_CONFIG_ATTR_TIDS, %NL80211_TID_CONFIG_ATTR_OVERRIDE).
+  * @NL80211_TID_CONFIG_ATTR_PEER_SUPP: same as the previous per-vif one, but
+  *	per peer instead.
+- * @NL80211_TID_CONFIG_ATTR_OVERRIDE: flag attribue, if set indicates
++ * @NL80211_TID_CONFIG_ATTR_OVERRIDE: flag attribute, if set indicates
+  *	that the new configuration overrides all previous peer
+  *	configurations, otherwise previous peer specific configurations
+  *	should be left untouched.
+@@ -5606,7 +5814,7 @@ struct nl80211_pattern_support {
+  *	"TCP connection wakeup" for more details. This is a nested attribute
+  *	containing the exact information for establishing and keeping alive
+  *	the TCP connection.
+- * @NL80211_WOWLAN_TRIG_TCP_WAKEUP_MATCH: For wakeup reporting only, the
++ * @NL80211_WOWLAN_TRIG_WAKEUP_TCP_MATCH: For wakeup reporting only, the
+  *	wakeup packet was received on the TCP connection
+  * @NL80211_WOWLAN_TRIG_WAKEUP_TCP_CONNLOST: For wakeup reporting only, the
+  *	TCP connection was lost or failed to be established
+@@ -5635,6 +5843,8 @@ struct nl80211_pattern_support {
+  *	%NL80211_ATTR_SCAN_FREQUENCIES contains more than one
+  *	frequency, it means that the match occurred in more than one
+  *	channel.
++ * @NL80211_WOWLAN_TRIG_UNPROTECTED_DEAUTH_DISASSOC: For wakeup reporting only.
++ *	Wake up happened due to unprotected deauth or disassoc frame in MFP.
+  * @NUM_NL80211_WOWLAN_TRIG: number of wake on wireless triggers
+  * @MAX_NL80211_WOWLAN_TRIG: highest wowlan trigger attribute number
+  *
+@@ -5662,6 +5872,7 @@ enum nl80211_wowlan_triggers {
+ 	NL80211_WOWLAN_TRIG_WAKEUP_TCP_NOMORETOKENS,
+ 	NL80211_WOWLAN_TRIG_NET_DETECT,
+ 	NL80211_WOWLAN_TRIG_NET_DETECT_RESULTS,
++	NL80211_WOWLAN_TRIG_UNPROTECTED_DEAUTH_DISASSOC,
+ 
+ 	/* keep last */
+ 	NUM_NL80211_WOWLAN_TRIG,
+@@ -5817,7 +6028,7 @@ enum nl80211_attr_coalesce_rule {
+ 
+ /**
+  * enum nl80211_coalesce_condition - coalesce rule conditions
+- * @NL80211_COALESCE_CONDITION_MATCH: coalaesce Rx packets when patterns
++ * @NL80211_COALESCE_CONDITION_MATCH: coalesce Rx packets when patterns
+  *	in a rule are matched.
+  * @NL80211_COALESCE_CONDITION_NO_MATCH: coalesce Rx packets when patterns
+  *	in a rule are not matched.
+@@ -5916,7 +6127,7 @@ enum nl80211_if_combination_attrs {
+  * enum nl80211_plink_state - state of a mesh peer link finite state machine
+  *
+  * @NL80211_PLINK_LISTEN: initial state, considered the implicit
+- *	state of non existent mesh peer links
++ *	state of non-existent mesh peer links
+  * @NL80211_PLINK_OPN_SNT: mesh plink open frame has been sent to
+  *	this mesh peer
+  * @NL80211_PLINK_OPN_RCVD: mesh plink open frame has been received
+@@ -5952,7 +6163,7 @@ enum nl80211_plink_state {
+  * @NL80211_PLINK_ACTION_BLOCK: block traffic from this mesh peer
+  * @NUM_NL80211_PLINK_ACTIONS: number of possible actions
+  */
+-enum plink_actions {
++enum nl80211_plink_action {
+ 	NL80211_PLINK_ACTION_NO_ACTION,
+ 	NL80211_PLINK_ACTION_OPEN,
+ 	NL80211_PLINK_ACTION_BLOCK,
+@@ -6209,7 +6420,7 @@ enum nl80211_feature_flags {
+  *	request to use RRM (see %NL80211_ATTR_USE_RRM) with
+  *	%NL80211_CMD_ASSOCIATE and %NL80211_CMD_CONNECT requests, which will set
+  *	the ASSOC_REQ_USE_RRM flag in the association request even if
+- *	NL80211_FEATURE_QUIET is not advertized.
++ *	NL80211_FEATURE_QUIET is not advertised.
+  * @NL80211_EXT_FEATURE_MU_MIMO_AIR_SNIFFER: This device supports MU-MIMO air
+  *	sniffer which means that it can be configured to hear packets from
+  *	certain groups which can be configured by the
+@@ -6221,13 +6432,15 @@ enum nl80211_feature_flags {
+  *	the BSS that the interface that requested the scan is connected to
+  *	(if available).
+  * @NL80211_EXT_FEATURE_BSS_PARENT_TSF: Per BSS, this driver reports the
+- *	time the last beacon/probe was received. The time is the TSF of the
+- *	BSS that the interface that requested the scan is connected to
+- *	(if available).
++ *	time the last beacon/probe was received. For a non-MLO connection, the
++ *	time is the TSF of the BSS that the interface that requested the scan is
++ *	connected to (if available). For an MLO connection, the time is the TSF
++ *	of the BSS corresponding with link ID specified in the scan request (if
++ *	specified).
+  * @NL80211_EXT_FEATURE_SET_SCAN_DWELL: This driver supports configuration of
+  *	channel dwell time.
+  * @NL80211_EXT_FEATURE_BEACON_RATE_LEGACY: Driver supports beacon rate
+- *	configuration (AP/mesh), supporting a legacy (non HT/VHT) rate.
++ *	configuration (AP/mesh), supporting a legacy (non-HT/VHT) rate.
+  * @NL80211_EXT_FEATURE_BEACON_RATE_HT: Driver supports beacon rate
+  *	configuration (AP/mesh) with HT rates.
+  * @NL80211_EXT_FEATURE_BEACON_RATE_VHT: Driver supports beacon rate
+@@ -6277,6 +6490,7 @@ enum nl80211_feature_flags {
+  *	receiving control port frames over nl80211 instead of the netdevice.
+  * @NL80211_EXT_FEATURE_ACK_SIGNAL_SUPPORT: This driver/device supports
+  *	(average) ACK signal strength reporting.
++ * @NL80211_EXT_FEATURE_DATA_ACK_SIGNAL_SUPPORT: Backward-compatible ID
+  * @NL80211_EXT_FEATURE_TXQS: Driver supports FQ-CoDel-enabled intermediate
+  *      TXQs.
+  * @NL80211_EXT_FEATURE_SCAN_RANDOM_SN: Driver/device supports randomizing the
+@@ -6301,8 +6515,7 @@ enum nl80211_feature_flags {
+  * @NL80211_EXT_FEATURE_AP_PMKSA_CACHING: Driver/device supports PMKSA caching
+  *	(set/del PMKSA operations) in AP mode.
+  *
+- * @NL80211_EXT_FEATURE_SCHED_SCAN_BAND_SPECIFIC_RSSI_THOLD: Driver supports
+- *	filtering of sched scan results using band specific RSSI thresholds.
++ * @NL80211_EXT_FEATURE_SCHED_SCAN_BAND_SPECIFIC_RSSI_THOLD: Obsolete
+  *
+  * @NL80211_EXT_FEATURE_STA_TX_PWR: This driver supports controlling tx power
+  *	to a station.
+@@ -6400,6 +6613,22 @@ enum nl80211_feature_flags {
+  *	in authentication and deauthentication frames sent to unassociated peer
+  *	using @NL80211_CMD_FRAME.
+  *
++ * @NL80211_EXT_FEATURE_OWE_OFFLOAD: Driver/Device wants to do OWE DH IE
++ *	handling in station mode.
++ *
++ * @NL80211_EXT_FEATURE_OWE_OFFLOAD_AP: Driver/Device wants to do OWE DH IE
++ *	handling in AP mode.
++ *
++ * @NL80211_EXT_FEATURE_DFS_CONCURRENT: The device supports peer-to-peer or
++ *	ad hoc operation on DFS channels under the control of a concurrent
++ *	DFS master on the same channel as described in FCC-594280 D01
++ *	(Section B.3). This, for example, allows P2P GO and P2P clients to
++ *	operate on DFS channels as long as there's a concurrent BSS connection.
++ *
++ * @NL80211_EXT_FEATURE_SPP_AMSDU_SUPPORT: The driver has support for SPP
++ *	(signaling and payload protected) A-MSDUs and this shall be advertised
++ *	in the RSNXE.
++ *
+  * @NUM_NL80211_EXT_FEATURES: number of extended features.
+  * @MAX_NL80211_EXT_FEATURES: highest extended feature index.
+  */
+@@ -6441,7 +6670,7 @@ enum nl80211_ext_feature_index {
+ 	NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER,
+ 	NL80211_EXT_FEATURE_AIRTIME_FAIRNESS,
+ 	NL80211_EXT_FEATURE_AP_PMKSA_CACHING,
+-	NL80211_EXT_FEATURE_SCHED_SCAN_BAND_SPECIFIC_RSSI_THOLD,
++	NL80211_EXT_FEATURE_SCHED_SCAN_BAND_SPECIFIC_RSSI_THOLD, /* obsolete */
+ 	NL80211_EXT_FEATURE_EXT_KEY_ID,
+ 	NL80211_EXT_FEATURE_STA_TX_PWR,
+ 	NL80211_EXT_FEATURE_SAE_OFFLOAD,
+@@ -6471,6 +6700,10 @@ enum nl80211_ext_feature_index {
+ 	NL80211_EXT_FEATURE_PUNCT,
+ 	NL80211_EXT_FEATURE_SECURE_NAN,
+ 	NL80211_EXT_FEATURE_AUTH_AND_DEAUTH_RANDOM_TA,
++	NL80211_EXT_FEATURE_OWE_OFFLOAD,
++	NL80211_EXT_FEATURE_OWE_OFFLOAD_AP,
++	NL80211_EXT_FEATURE_DFS_CONCURRENT,
++	NL80211_EXT_FEATURE_SPP_AMSDU_SUPPORT,
+ 
+ 	/* add new features before the definition below */
+ 	NUM_NL80211_EXT_FEATURES,
+@@ -6555,7 +6788,7 @@ enum nl80211_timeout_reason {
+  *	request parameters IE in the probe request
+  * @NL80211_SCAN_FLAG_ACCEPT_BCAST_PROBE_RESP: accept broadcast probe responses
+  * @NL80211_SCAN_FLAG_OCE_PROBE_REQ_HIGH_TX_RATE: send probe request frames at
+- *	rate of at least 5.5M. In case non OCE AP is discovered in the channel,
++ *	rate of at least 5.5M. In case non-OCE AP is discovered in the channel,
+  *	only the first probe req in the channel will be sent in high rate.
+  * @NL80211_SCAN_FLAG_OCE_PROBE_REQ_DEFERRAL_SUPPRESSION: allow probe request
+  *	tx deferral (dot11FILSProbeDelay shall be set to 15ms)
+@@ -6591,7 +6824,7 @@ enum nl80211_timeout_reason {
+  *	received on the 2.4/5 GHz channels to actively scan only the 6GHz
+  *	channels on which APs are expected to be found. Note that when not set,
+  *	the scan logic would scan all 6GHz channels, but since transmission of
+- *	probe requests on non PSC channels is limited, it is highly likely that
++ *	probe requests on non-PSC channels is limited, it is highly likely that
+  *	these channels would passively be scanned. Also note that when the flag
+  *	is set, in addition to the colocated APs, PSC channels would also be
+  *	scanned if the user space has asked for it.
+@@ -6641,6 +6874,8 @@ enum nl80211_acl_policy {
+  * @NL80211_SMPS_STATIC: static SMPS (use a single antenna)
+  * @NL80211_SMPS_DYNAMIC: dynamic smps (start with a single antenna and
+  *	turn on other antennas after CTS/RTS).
++ * @__NL80211_SMPS_AFTER_LAST: internal
++ * @NL80211_SMPS_MAX: highest used enumeration
+  */
+ enum nl80211_smps_mode {
+ 	NL80211_SMPS_OFF,
+@@ -6671,14 +6906,6 @@ enum nl80211_smps_mode {
+  *	applicable for ETSI dfs domain where pre-CAC is valid for ever.
+  * @NL80211_RADAR_CAC_STARTED: Channel Availability Check has been started,
+  *	should be generated by HW if NL80211_EXT_FEATURE_DFS_OFFLOAD is enabled.
+- * @NL80211_RADAR_BACKGROUND_CHAN_UPDATE: background channel is updated by the
+- *	driver.
+- * @NL80211_RADAR_BACKGROUND_CHAN_EXPAND: background channel is updated by the
+- *	driver and required to expand main operating channel.
+- * @NL80211_RADAR_STA_CAC_SKIPPED: STA set the DFS state to available
+- *	when receiving CSA/assoc resp
+- * @NL80211_RADAR_STA_CAC_EXPIRED: STA set the DFS state to usable
+- *	when STA is disconnected or leaving the channel
+  */
+ enum nl80211_radar_event {
+ 	NL80211_RADAR_DETECTED,
+@@ -6687,10 +6914,6 @@ enum nl80211_radar_event {
+ 	NL80211_RADAR_NOP_FINISHED,
+ 	NL80211_RADAR_PRE_CAC_EXPIRED,
+ 	NL80211_RADAR_CAC_STARTED,
+-	NL80211_RADAR_BACKGROUND_CHAN_UPDATE,
+-	NL80211_RADAR_BACKGROUND_CHAN_EXPAND,
+-	NL80211_RADAR_STA_CAC_SKIPPED,
+-	NL80211_RADAR_STA_CAC_EXPIRED,
+ };
+ 
+ /**
+@@ -6874,6 +7097,8 @@ enum nl80211_bss_select_attr {
+  * @NL80211_NAN_FUNC_PUBLISH: function is publish
+  * @NL80211_NAN_FUNC_SUBSCRIBE: function is subscribe
+  * @NL80211_NAN_FUNC_FOLLOW_UP: function is follow-up
++ * @__NL80211_NAN_FUNC_TYPE_AFTER_LAST: internal use
++ * @NL80211_NAN_FUNC_MAX_TYPE: internal use
+  */
+ enum nl80211_nan_function_type {
+ 	NL80211_NAN_FUNC_PUBLISH,
+@@ -6935,7 +7160,7 @@ enum nl80211_nan_func_term_reason {
+  *	The instance ID for the follow up Service Discovery Frame. This is u8.
+  * @NL80211_NAN_FUNC_FOLLOW_UP_REQ_ID: relevant if the function's type
+  *	is follow up. This is a u8.
+- *	The requestor instance ID for the follow up Service Discovery Frame.
++ *	The requester instance ID for the follow up Service Discovery Frame.
+  * @NL80211_NAN_FUNC_FOLLOW_UP_DEST: the MAC address of the recipient of the
+  *	follow up Service Discovery Frame. This is a binary attribute.
+  * @NL80211_NAN_FUNC_CLOSE_RANGE: is this function limited for devices in a
+@@ -7034,7 +7259,7 @@ enum nl80211_nan_match_attributes {
+ };
+ 
+ /**
+- * nl80211_external_auth_action - Action to perform with external
++ * enum nl80211_external_auth_action - Action to perform with external
+  *     authentication request. Used by NL80211_ATTR_EXTERNAL_AUTH_ACTION.
+  * @NL80211_EXTERNAL_AUTH_START: Start the authentication.
+  * @NL80211_EXTERNAL_AUTH_ABORT: Abort the ongoing authentication.
+@@ -7052,7 +7277,7 @@ enum nl80211_external_auth_action {
+  * @NL80211_FTM_RESP_ATTR_LCI: The content of Measurement Report Element
+  *	(9.4.2.22 in 802.11-2016) with type 8 - LCI (9.4.2.22.10),
+  *	i.e. starting with the measurement token
+- * @NL80211_FTM_RESP_ATTR_CIVIC: The content of Measurement Report Element
++ * @NL80211_FTM_RESP_ATTR_CIVICLOC: The content of Measurement Report Element
+  *	(9.4.2.22 in 802.11-2016) with type 11 - Civic (Section 9.4.2.22.13),
+  *	i.e. starting with the measurement token
+  * @__NL80211_FTM_RESP_ATTR_LAST: Internal
+@@ -7325,7 +7550,7 @@ enum nl80211_peer_measurement_attrs {
+  * @NL80211_PMSR_FTM_CAPA_ATTR_TRIGGER_BASED: flag attribute indicating if
+  *	trigger based ranging measurement is supported
+  * @NL80211_PMSR_FTM_CAPA_ATTR_NON_TRIGGER_BASED: flag attribute indicating
+- *	if non trigger based ranging measurement is supported
++ *	if non-trigger-based ranging measurement is supported
+  *
+  * @NUM_NL80211_PMSR_FTM_CAPA_ATTR: internal
+  * @NL80211_PMSR_FTM_CAPA_ATTR_MAX: highest attribute number
+@@ -7379,7 +7604,7 @@ enum nl80211_peer_measurement_ftm_capa {
+  *      if neither %NL80211_PMSR_FTM_REQ_ATTR_TRIGGER_BASED nor
+  *	%NL80211_PMSR_FTM_REQ_ATTR_NON_TRIGGER_BASED is set, EDCA based
+  *	ranging will be used.
+- * @NL80211_PMSR_FTM_REQ_ATTR_NON_TRIGGER_BASED: request non trigger based
++ * @NL80211_PMSR_FTM_REQ_ATTR_NON_TRIGGER_BASED: request non-trigger-based
+  *	ranging measurement (flag)
+  *	This attribute and %NL80211_PMSR_FTM_REQ_ATTR_TRIGGER_BASED are
+  *	mutually exclusive.
+@@ -7457,7 +7682,7 @@ enum nl80211_peer_measurement_ftm_failure_reasons {
+  * @NL80211_PMSR_FTM_RESP_ATTR_NUM_FTMR_ATTEMPTS: number of FTM Request frames
+  *	transmitted (u32, optional)
+  * @NL80211_PMSR_FTM_RESP_ATTR_NUM_FTMR_SUCCESSES: number of FTM Request frames
+- *	that were acknowleged (u32, optional)
++ *	that were acknowledged (u32, optional)
+  * @NL80211_PMSR_FTM_RESP_ATTR_BUSY_RETRY_TIME: retry time received from the
+  *	busy peer (u32, seconds)
+  * @NL80211_PMSR_FTM_RESP_ATTR_NUM_BURSTS_EXP: actual number of bursts exponent
+@@ -7618,7 +7843,7 @@ enum nl80211_iftype_akm_attributes {
+  * @NL80211_FILS_DISCOVERY_ATTR_INT_MIN: Minimum packet interval (u32, TU).
+  *	Allowed range: 0..10000 (TU = Time Unit)
+  * @NL80211_FILS_DISCOVERY_ATTR_INT_MAX: Maximum packet interval (u32, TU).
+- *	Allowed range: 0..10000 (TU = Time Unit)
++ *	Allowed range: 0..10000 (TU = Time Unit). If set to 0, the feature is disabled.
+  * @NL80211_FILS_DISCOVERY_ATTR_TMPL: Template data for FILS discovery action
+  *	frame including the headers.
+  *
+@@ -7631,7 +7856,6 @@ enum nl80211_fils_discovery_attributes {
+ 	NL80211_FILS_DISCOVERY_ATTR_INT_MIN,
+ 	NL80211_FILS_DISCOVERY_ATTR_INT_MAX,
+ 	NL80211_FILS_DISCOVERY_ATTR_TMPL,
+-	NL80211_UNSOL_BCAST_PROBE_RESP_ATTR_INTE,
+ 
+ 	/* keep last */
+ 	__NL80211_FILS_DISCOVERY_ATTR_LAST,
+@@ -7652,7 +7876,8 @@ enum nl80211_fils_discovery_attributes {
+  *
+  * @NL80211_UNSOL_BCAST_PROBE_RESP_ATTR_INT: Maximum packet interval (u32, TU).
+  *	Allowed range: 0..20 (TU = Time Unit). IEEE P802.11ax/D6.0
+- *	26.17.2.3.2 (AP behavior for fast passive scanning).
++ *	26.17.2.3.2 (AP behavior for fast passive scanning). If set to 0, the feature is
++ *	disabled.
+  * @NL80211_UNSOL_BCAST_PROBE_RESP_ATTR_TMPL: Unsolicited broadcast probe response
+  *	frame template (binary).
+  *
+@@ -7695,6 +7920,7 @@ enum nl80211_sae_pwe_mechanism {
+  *
+  * @NL80211_SAR_TYPE_POWER: power limitation specified in 0.25dBm unit
+  *
++ * @NUM_NL80211_SAR_TYPE: internal
+  */
+ enum nl80211_sar_type {
+ 	NL80211_SAR_TYPE_POWER,
+@@ -7708,6 +7934,8 @@ enum nl80211_sar_type {
+ /**
+  * enum nl80211_sar_attrs - Attributes for SAR spec
+  *
++ * @__NL80211_SAR_ATTR_INVALID: Invalid
++ *
+  * @NL80211_SAR_ATTR_TYPE: the SAR type as defined in &enum nl80211_sar_type.
+  *
+  * @NL80211_SAR_ATTR_SPECS: Nested array of SAR power
+@@ -7739,6 +7967,8 @@ enum nl80211_sar_attrs {
+ /**
+  * enum nl80211_sar_specs_attrs - Attributes for SAR power limit specs
+  *
++ * @__NL80211_SAR_ATTR_SPECS_INVALID: Invalid
++ *
+  * @NL80211_SAR_ATTR_SPECS_POWER: Required (s32)value to specify the actual
+  *	power limit value in units of 0.25 dBm if type is
+  *	NL80211_SAR_TYPE_POWER. (i.e., a value of 44 represents 11 dBm).
+@@ -7853,4 +8083,80 @@ enum nl80211_ap_settings_flags {
+ 	NL80211_AP_SETTINGS_SA_QUERY_OFFLOAD_SUPPORT	= 1 << 1,
+ };
+ 
++/**
++ * enum nl80211_wiphy_radio_attrs - wiphy radio attributes
++ *
++ * @__NL80211_WIPHY_RADIO_ATTR_INVALID: Invalid
++ *
++ * @NL80211_WIPHY_RADIO_ATTR_INDEX: Index of this radio (u32)
++ * @NL80211_WIPHY_RADIO_ATTR_FREQ_RANGE: Frequency range supported by this
++ *	radio. Attribute may be present multiple times.
++ * @NL80211_WIPHY_RADIO_ATTR_INTERFACE_COMBINATION: Supported interface
++ *	combination for this radio. Attribute may be present multiple times
++ *	and contains attributes defined in &enum nl80211_if_combination_attrs.
++ * @NL80211_WIPHY_RADIO_ATTR_ANTENNA_MASK: bitmask (u32) of antennas
++ *	connected to this radio.
++ *
++ * @__NL80211_WIPHY_RADIO_ATTR_LAST: Internal
++ * @NL80211_WIPHY_RADIO_ATTR_MAX: Highest attribute
++ */
++enum nl80211_wiphy_radio_attrs {
++	__NL80211_WIPHY_RADIO_ATTR_INVALID,
++
++	NL80211_WIPHY_RADIO_ATTR_INDEX,
++	NL80211_WIPHY_RADIO_ATTR_FREQ_RANGE,
++	NL80211_WIPHY_RADIO_ATTR_INTERFACE_COMBINATION,
++	NL80211_WIPHY_RADIO_ATTR_ANTENNA_MASK,
++
++	/* keep last */
++	__NL80211_WIPHY_RADIO_ATTR_LAST,
++	NL80211_WIPHY_RADIO_ATTR_MAX = __NL80211_WIPHY_RADIO_ATTR_LAST - 1,
++};
++
++/**
++ * enum nl80211_wiphy_radio_freq_range - wiphy radio frequency range
++ *
++ * @__NL80211_WIPHY_RADIO_FREQ_ATTR_INVALID: Invalid
++ *
++ * @NL80211_WIPHY_RADIO_FREQ_ATTR_START: Frequency range start (u32).
++ *	The unit is kHz.
++ * @NL80211_WIPHY_RADIO_FREQ_ATTR_END: Frequency range end (u32).
++ *	The unit is kHz.
++ *
++ * @__NL80211_WIPHY_RADIO_FREQ_ATTR_LAST: Internal
++ * @NL80211_WIPHY_RADIO_FREQ_ATTR_MAX: Highest attribute
++ */
++enum nl80211_wiphy_radio_freq_range {
++	__NL80211_WIPHY_RADIO_FREQ_ATTR_INVALID,
++
++	NL80211_WIPHY_RADIO_FREQ_ATTR_START,
++	NL80211_WIPHY_RADIO_FREQ_ATTR_END,
++
++	__NL80211_WIPHY_RADIO_FREQ_ATTR_LAST,
++	NL80211_WIPHY_RADIO_FREQ_ATTR_MAX = __NL80211_WIPHY_RADIO_FREQ_ATTR_LAST - 1,
++};
++
++/**
++ * enum nl80211_s1g_short_beacon_attrs - S1G short beacon data
++ *
++ * @__NL80211_S1G_SHORT_BEACON_ATTR_INVALID: Invalid
++ *
++ * @NL80211_S1G_SHORT_BEACON_ATTR_HEAD: Short beacon head (binary).
++ * @NL80211_S1G_SHORT_BEACON_ATTR_TAIL: Short beacon tail (binary).
++ *
++ * @__NL80211_S1G_SHORT_BEACON_ATTR_LAST: Internal
++ * @NL80211_S1G_SHORT_BEACON_ATTR_MAX: Highest attribute
++ */
++enum nl80211_s1g_short_beacon_attrs {
++	__NL80211_S1G_SHORT_BEACON_ATTR_INVALID,
++
++	NL80211_S1G_SHORT_BEACON_ATTR_HEAD,
++	NL80211_S1G_SHORT_BEACON_ATTR_TAIL,
++
++	/* keep last */
++	__NL80211_S1G_SHORT_BEACON_ATTR_LAST,
++	NL80211_S1G_SHORT_BEACON_ATTR_MAX =
++		__NL80211_S1G_SHORT_BEACON_ATTR_LAST - 1
++};
++
+ #endif /* __LINUX_NL80211_H */
+diff --git a/devices.txt b/devices.txt
+index a1f01cb..68c22dc 100644
+--- a/devices.txt
++++ b/devices.txt
+@@ -203,6 +203,12 @@
+ 0x02d0 0xa9a6 0x0000 0x0000    0      0  "Cypress"  "CYW43455"
+ 0x02d0 0x4345 0x0000 0x0000    0      0  "Cypress"  "CYW43455"
+ 0x1ae9 0x0310 0x1ae9 0x0000    0      0  "Wilocity" "Wil6210"
++0x325B 0x0206 0x0000 0x0000    0      0  "Morse Micro" "MM6108A0"
++0x325B 0x0306 0x0000 0x0000    0      0  "Morse Micro" "MM6108A1"
++0x325B 0x0406 0x0000 0x0000    0      0  "Morse Micro" "MM6108A2"
++0x325B 0x0709 0x0000 0x0000    0      0  "Morse Micro" "MM8108-B1"
++0x325B 0x0809 0x0000 0x0000    0      0  "Morse Micro" "MM8108-B2"
++
+ 
+ # USB devices
+ # 0x0000 | 0x0000 | vendor id | product id | ...
+@@ -265,6 +271,8 @@
+ 0x0000 0x0000 0x0bda 0x8912    0      0  "Realtek" "RTL8912AU/RTL8922AU"
+ 0x0000 0x0000 0x37ad 0x0104    0      0  "TP-Link" "TBE400U"
+ 0x0000 0x0000 0x37ad 0x0106    0      0  "TP-Link" "Archer TBE400U Plus"
++# morse-driver/usb.c
++0x0000 0x0000 0x325b 0x8100    0      0  "Morse Micro" "USB-MM810x"
+ 
+ # FDT compatible strings
+ # "compatible" | txpower offset | frequency offset | ...
+@@ -290,3 +298,5 @@
+ "ralink,rt3883-wmac"    0      0  "Ralink" "Rt3883"
+ "ralink,rt5350-wmac"    0      0  "Ralink" "Rt5350"
+ "ralink,rt7620-wmac"    0      0  "MediaTek" "MT7620"
++"morse,mm610x-spi"      0      0  "Morse Micro" "SPI-MM601X"
++"morse,mm810x-spi"      0      0  "Morse Micro" "SPI-MM810X"
+diff --git a/dot11ah_channel.c b/dot11ah_channel.c
+new file mode 100644
+index 0000000..9199125
+--- /dev/null
++++ b/dot11ah_channel.c
+@@ -0,0 +1,338 @@
++/*
++ * Copyright 2022 Morse Micro
++ *
++ * The iwinfo library is free software: you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License version 2
++ * as published by the Free Software Foundation.
++ *
++ * The iwinfo library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
++ * See the GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with the iwinfo library. If not, see http://www.gnu.org/licenses/.
++*/
++
++#include <stdio.h>
++#include <string.h>
++#include <stdlib.h>
++
++#include "dot11ah_channel.h"
++#include "dot11ah_channel_rules.c"
++
++static const channel_to_halow_freq_t kNullAhValue = {0, 0, 0, 0};
++
++/* US map */
++static const country_channel_map_t us_channel_map = {
++	.country = "US",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(us_s1g_channels),
++	.ah_vals = us_s1g_channels,
++};
++
++/* AU 802.11-REVmf (includes 802.11-2024 channels)
++ *
++ * We can share the same channel map because the unsupported
++ * channels won't be returned when the driver is queried.
++ */
++static const country_channel_map_t au_revmf_channel_map = {
++	.country = "AU",
++	.chan_schemes = CHAN_SCHEME_80211_2024 | CHAN_SCHEME_80211_REVMF,
++	.num_mapped_channels = ARRAY_SIZE(au_revmf_s1g_channels),
++	.ah_vals = au_revmf_s1g_channels,
++};
++
++/* AU 802.11-2020 (legacy) map */
++static const country_channel_map_t au_2020_channel_map = {
++	.country = "AU",
++	.chan_schemes = CHAN_SCHEME_80211_2020,
++	.num_mapped_channels = ARRAY_SIZE(au_2020_s1g_channels),
++	.ah_vals = au_2020_s1g_channels,
++};
++
++static const country_channel_map_t br_channel_map = {
++	.country = "BR",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(br_s1g_channels),
++	.ah_vals = br_s1g_channels,
++};
++
++/* NZ map */
++static const country_channel_map_t nz_channel_map = {
++	.country = "NZ",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(nz_s1g_channels),
++	.ah_vals = nz_s1g_channels,
++};
++
++/* EU map */
++static const country_channel_map_t eu_channel_map = {
++	.country = "EU",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(eu_s1g_channels),
++	.ah_vals = eu_s1g_channels,
++};
++
++/* GB map */
++static const country_channel_map_t gb_channel_map = {
++	.country = "GB",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(gb_s1g_channels),
++	.ah_vals = gb_s1g_channels,
++};
++
++/* IN map */
++static const country_channel_map_t in_channel_map = {
++	.country = "IN",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(in_s1g_channels),
++	.ah_vals = in_s1g_channels,
++};
++
++/* JP map */
++static const country_channel_map_t jp_channel_map = {
++	.country = "JP",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(jp_s1g_channels),
++	.ah_vals = jp_s1g_channels,
++};
++
++/* KR map */
++static const country_channel_map_t kr_channel_map = {
++	.country = "KR",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(kr_s1g_channels),
++	.ah_vals = kr_s1g_channels,
++};
++
++/* SG map */
++static const country_channel_map_t sg_channel_map = {
++	.country = "SG",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(sg_s1g_channels),
++	.ah_vals = sg_s1g_channels,
++};
++
++static const country_channel_map_t ca_channel_map = {
++	.country = "CA",
++	.chan_schemes = CHAN_SCHEME_ALL,
++	.num_mapped_channels = ARRAY_SIZE(ca_s1g_channels),
++	.ah_vals = ca_s1g_channels,
++};
++
++static const country_channel_map_t channel_map_terminate = {
++	.country = {0,0,0},
++	.num_mapped_channels = 0,
++	.ah_vals = NULL,
++};
++
++static const country_channel_map_t *mapped_channel[] = {
++	&us_channel_map,
++	&au_2020_channel_map,
++	&au_revmf_channel_map,
++	&br_channel_map,
++	&nz_channel_map,
++	&eu_channel_map,
++	&gb_channel_map,
++	&in_channel_map,
++	&jp_channel_map,
++	&kr_channel_map,
++	&sg_channel_map,
++	&ca_channel_map,
++	&channel_map_terminate
++};
++
++#define CHANNEL_MAP_SIZE (sizeof(mapped_channel) / sizeof(*mapped_channel))
++
++static enum chan_scheme morse_get_chan_scheme()
++{
++	FILE *f = fopen("/sys/module/dot11ah/parameters/channelization_scheme", "r");
++	if (!f) {
++		/* This indicates an old driver. */
++		return CHAN_SCHEME_80211_2020;
++	}
++
++	int r = fgetc(f);
++	fclose(f);
++	switch (r) {
++	case '1':
++		return CHAN_SCHEME_80211_2020;
++	case '2':
++		return CHAN_SCHEME_80211_2024;
++	case '3':
++		return CHAN_SCHEME_80211_REVMF;
++	default:
++		/* A driver that has something we don't understand;
++		 * default to what we think would be the driver default
++		 * for now.
++		 */
++		return CHAN_SCHEME_80211_REVMF;
++	};
++}
++
++void s1g_get_country(char *buf)
++{
++	FILE *f = fopen("/sys/module/morse/parameters/country", "r");
++	if (!f) {
++		buf[0] = '\0';
++		return;
++	}
++
++	if (fread(buf, 1, 2, f) != 2) {
++		buf[0] = '\0';
++	}
++
++	fclose(f);
++}
++
++country_channel_map_t *set_s1g_channel_map(void)
++{
++	char curr_country[3] = {0};
++	enum chan_scheme curr_scheme = morse_get_chan_scheme();
++
++	s1g_get_country(curr_country);
++
++	for (int i = 0; i < CHANNEL_MAP_SIZE; i++) {
++		const country_channel_map_t *map = mapped_channel[i];
++		if (map->chan_schemes & curr_scheme && !strncmp(curr_country, map->country, strlen(map->country))) {
++			return mapped_channel[i];
++		}
++	}
++
++	return NULL;
++}
++
++
++channel_to_halow_freq_t *get_s1g(country_channel_map_t *map, int channel)
++{
++	if(map == NULL)
++		return &kNullAhValue;
++
++    for(int i=0;i<map->num_mapped_channels;i++)
++    {
++        if(map->ah_vals[i].channel==channel)
++            return &map->ah_vals[i];
++    }
++    return &kNullAhValue;
++}
++
++float get_freq(country_channel_map_t *map, int channel)
++{
++	if(map == NULL)
++		return 0;
++
++	for(int i=0; i< map->num_mapped_channels; i++)
++	{
++		if(map->ah_vals[i].halow_channel==channel)
++			return map->ah_vals[i].halow_freq;
++	}
++
++	return 0;
++
++}
++
++int s1g_rate(int fiveG_rate, int frq_mhz)
++{
++    int sc_map_5g[][2] = {
++        {20 , 52},
++        {40 , 108},
++        {80 , 234},
++        {160 , 468}};
++    int sc_map_s1g[][2] = {
++        {20 , 24},
++        {40 , 52},
++        {80 , 108},
++        {160 , 234}};
++
++    int index=-1;
++    for (int i = 0; i < sizeof(sc_map_5g) / sizeof(int[2]); i++)
++    {
++        if(sc_map_5g[i][0] == frq_mhz)
++        {
++            index = i;
++            break;
++        }
++    }
++    int scale = 20; // for s1g we need to scale the reported shim layer values. if not exist approximate.
++    if (index != -1)
++    {
++        scale = 10 * sc_map_5g[index][1] / sc_map_s1g[index][1];
++    }
++    return fiveG_rate / scale;
++}
++
++int s1g_chan2bw(country_channel_map_t *map,int channel)//bw in MHz
++{
++	if(map == NULL)
++		return 0;
++
++	for(int i=0; i< map->num_mapped_channels; i++)
++	{
++		if ((map->ah_vals[i].halow_channel) == channel)
++			return map->ah_vals[i].bw;
++	}
++
++	return 0;
++}
++
++const country_channel_map_t** s1g_mapped_channel()
++{
++	return mapped_channel;
++}
++
++// returns true if this raw is the selected rate.
++int mmrc_table_active_raw(const char* line)
++{
++    //check if it has MHz and MCS and GI keywords.
++    if (strstr(line, "MCS") == NULL)
++        return 0;
++    if (strstr(line, "MHz") == NULL)
++        return 0;
++    if ((strstr(line, "SGI") == NULL) && (strstr(line, "LGI") == NULL))
++        return 0;
++    //start search from 17th character.
++    if (strstr(line+17,"A"))
++        return 1;
++return 0;
++
++}
++//returns the avg tp from the selected line.
++int get_mmrc_table_raw_throughput_avg(const char* line)
++{
++    float tp_avg;
++	sscanf(line + 55, "%f", &tp_avg);
++	return tp_avg*1000;
++}
++
++int get_mmrc_throughput(const char* phyname)
++{
++    FILE *file;
++    char * line = NULL;
++    size_t len = 0;
++    ssize_t read;
++    char table_path[64];
++    int rate_kbps=-1;
++
++    sprintf (table_path,"/sys/kernel/debug/ieee80211/%s/morse/mmrc_table",phyname);
++	file = fopen(table_path, "r");
++    if (file == NULL)
++    {
++        return -1;
++    }
++
++    while ((read = getline(&line, &len, file)) != -1) {
++        if(mmrc_table_active_raw(line))
++        {
++            rate_kbps = get_mmrc_table_raw_throughput_avg(line);
++			break;
++        }
++    }
++	fclose(file);
++    if (line)
++        free(line);
++
++	if(rate_kbps == 0)
++		rate_kbps+=1; //to make sure that assoc list doesn't show "unknown" when there's no traffic.
++    return rate_kbps;
++}
+\ No newline at end of file
+diff --git a/dot11ah_channel.h b/dot11ah_channel.h
+new file mode 100644
+index 0000000..75c46d0
+--- /dev/null
++++ b/dot11ah_channel.h
+@@ -0,0 +1,110 @@
++/*
++ * Copyright 2022 Morse Micro
++ *
++ * The iwinfo library is free software: you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License version 2
++ * as published by the Free Software Foundation.
++ *
++ * The iwinfo library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
++ * See the GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with the iwinfo library. If not, see http://www.gnu.org/licenses/.
++*/
++
++#ifndef __DOT11AH_CHANNELS__
++#define __DOT11AH_CHANNELS__
++
++#define ARRAY_SIZE(arr)		(sizeof(arr) / sizeof((arr)[0]))
++
++enum chan_scheme {
++	/* CHAN_SCHEME_ALL = it doesn't matter what channelization_scheme is set, use
++	 * this channel map.
++	 */
++	CHAN_SCHEME_ALL = ~0,
++	CHAN_SCHEME_80211_2020 = 1 << 1,  /* IEEE 802.11-2020 */
++	CHAN_SCHEME_80211_2024 = 1 << 2,  /* IEEE 802.11-2024 */
++	CHAN_SCHEME_80211_REVMF = 1 << 3, /* IEEE 802.11-2024 + 3 extra channels; REVmf is the targeted maintenance draft */
++};
++
++typedef struct {
++	/*5G channel*/
++	int channel;
++	/*80211ah channel*/
++	int halow_channel;
++	/*80211ah freq*/
++	float halow_freq;
++	/*80211ah bandwidth*/
++	int bw;
++} channel_to_halow_freq_t;
++
++typedef struct {
++	char country[3];
++	int num_mapped_channels;
++	int chan_schemes;
++	channel_to_halow_freq_t *ah_vals;
++} country_channel_map_t;
++
++
++/**
++ * @brief gets the channel 5g to s1g channel map for a given region.
++ *        country setting is read from /sys/module/morse/parameters/country
++ */
++country_channel_map_t *set_s1g_channel_map(void);
++
++
++/**
++ * retrieves the map entry for a given 5g channel
++ * @param map a map of 5g to s1g channels retrieved by set_s1g_channel_map
++ * @param channel a 5g channel value
++ * @return The entry in the map corresponding to the given 5g channel and configured region
++ */
++channel_to_halow_freq_t *get_s1g(country_channel_map_t *map, int channel);
++
++/**
++ * retrieves the s1g frequency for a given s1g channel
++ * @param map a map of 5g to s1g channels retrieved by set_s1g_channel_map
++ * @param channel an s1g channel value
++ * @return a floating point value corresponding to the s1g frequency, in mhz, for the given channel.
++ */
++float get_freq(country_channel_map_t *map, int channel);
++
++/**
++ * a conversion helper for calculating the correct s1g mcs data rate for a given bandwidth and existing 5g mcs rate
++ * @param fiveG_rate a 5g mcs data rate value
++ * @param frq_mhz the 5g bandwidth corresponding to the 5g rate
++ * @return the s1g mcs data rate
++ */
++int s1g_rate(int fiveG_rate, int frq_mhz);
++
++/**
++ * converts s1g channel to s1g bandwidth
++ * @param map a map of 5g to s1g channels retrieved by set_s1g_channel_map
++ * @param channel s1g channel
++ * @return s1g channel
++ */
++int s1g_chan2bw(country_channel_map_t *map,int channel);
++
++/**
++ * gives a pointer to the country separated channels map
++ * @return a pointer to the country separated channels map.
++ */
++const country_channel_map_t** s1g_mapped_channel();
++
++
++/**
++ * returns the currently set country.
++ * @param buf a pointer to the result buffer.
++ */
++void s1g_get_country(char *buf);
++
++/**
++ * gets mmrc average throughput from the mmrc_table.
++ * @param phyname phyname of the halow device.
++ * @return average throughput in kbps
++ */
++int get_mmrc_throughput(const char* phyname);
++
++#endif /* __DOT11AH_CHANNELS__ */
+diff --git a/dot11ah_channel_rules.c b/dot11ah_channel_rules.c
+new file mode 100644
+index 0000000..a5817d5
+--- /dev/null
++++ b/dot11ah_channel_rules.c
+@@ -0,0 +1,416 @@
++/*
++ * Copyright 2022 Morse Micro
++ *
++ * The iwinfo library is free software: you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License version 2
++ * as published by the Free Software Foundation.
++ *
++ * The iwinfo library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
++ * See the GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with the iwinfo library. If not, see http://www.gnu.org/licenses/.
++*/
++
++/* These can be generated from the channels.csv in morse-regdb like:
++
++awk -F',' -v country=US '
++BEGIN {
++    prev = ""
++    bw_map[1] = 0
++    bw_map[2] = 1
++    bw_map[4] = 2
++    bw_map[8] = 3
++}
++$1 == country {
++    bw = $2
++    printf "	{%s, %s, %s, %d},\n", $16, $3, $6, bw_map[bw]
++}
++'
++*/
++
++#include "dot11ah_channel.h"
++
++/* US map */
++static channel_to_halow_freq_t us_s1g_channels[] = {
++	/* 1Mhz */
++	{132, 1, 902.5, 0},
++	{136, 3, 903.5, 0},
++	{36, 5, 904.5, 0},
++	{40, 7, 905.5, 0},
++	{44, 9, 906.5, 0},
++	{48, 11, 907.5, 0},
++	{52, 13, 908.5, 0},
++	{56, 15, 909.5, 0},
++	{60, 17, 910.5, 0},
++	{64, 19, 911.5, 0},
++	{100, 21, 912.5, 0},
++	{104, 23, 913.5, 0},
++	{108, 25, 914.5, 0},
++	{112, 27, 915.5, 0},
++	{116, 29, 916.5, 0},
++	{120, 31, 917.5, 0},
++	{124, 33, 918.5, 0},
++	{128, 35, 919.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	{169, 47, 925.5, 0},
++	{173, 49, 926.5, 0},
++	{177, 51, 927.5, 0},
++	/* 2MHz */
++	{134, 2, 903, 1},
++	{38, 6, 905, 1},
++	{46, 10, 907, 1},
++	{54, 14, 909, 1},
++	{62, 18, 911, 1},
++	{102, 22, 913, 1},
++	{110, 26, 915, 1},
++	{118, 30, 917, 1},
++	{126, 34, 919, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	{167, 46, 925, 1},
++	{175, 50, 927, 1},
++	/* 4MHz */
++	{42, 8, 906, 2},
++	{58, 16, 910, 2},
++	{106, 24, 914, 2},
++	{122, 32, 918, 2},
++	{155, 40, 922, 2},
++	{171, 48, 926, 2},
++	/* 8MHz */
++	{50, 12, 908, 3},
++	{114, 28, 916, 3},
++	{163, 44, 924, 3},
++};
++
++/* AU 2020 (legacy) map */
++static channel_to_halow_freq_t au_2020_s1g_channels[] = {
++	/* 1Mhz */
++	{112, 27, 915.5, 0},
++	{116, 29, 916.5, 0},
++	{120, 31, 917.5, 0},
++	{124, 33, 918.5, 0},
++	{128, 35, 919.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	{169, 47, 925.5, 0},
++	{173, 49, 926.5, 0},
++	{177, 51, 927.5, 0},
++	/* 2Mhz */
++	{118, 30, 917, 1},
++	{126, 34, 919, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	{167, 46, 925, 1},
++	{175, 50, 927, 1},
++	/* 4 Mhz */
++	{122, 32, 918, 2},
++	{155, 40, 922, 2},
++	{171, 48, 926, 2},
++	/* 8 Mhz */
++	{163, 44, 924, 3},
++};
++
++/* Australia 802.11-REVmf channels; 802.11-2024 + 3 extras */
++static channel_to_halow_freq_t au_revmf_s1g_channels[] = {
++	/* This is quite confusing because the 5g channel map has duplicate
++	 * channels due to how our 8MHz channels overlap.
++	 */
++
++	/* 8MHz Chan 35 section */
++	{36, 28, 916.0, 0},
++	{38, 29, 916.5, 1},
++	{40, 30, 917.0, 0},
++	{42, 31, 917.5, 2},
++	{44, 32, 918.0, 0},
++	{46, 33, 918.5, 1},
++	{48, 34, 919.0, 0},
++	{50, 35, 919.5, 3},
++	{52, 36, 920.0, 0},
++	{54, 37, 920.5, 1},
++	{56, 38, 921.0, 0},
++	{58, 39, 921.5, 2},
++	{60, 40, 922.0, 0},
++	{62, 41, 922.5, 1},
++	{64, 42, 923.0, 0},
++
++	/* 8MHz Chan 55 section (REVmf only) */
++	/* Trickiest part here is 51/55/59, which would be
++	 * 35/39/43 according to 'normal' channel ordering, but because
++	 * their bandwidth is different are given different numbers in the map
++	 * (they have a different op_class).
++	 */
++	{149, 32, 918.0, 0},
++	{151, 33, 918.5, 1},
++	{153, 34, 919.0, 0},
++	{155, 51, 919.5, 2},
++	{157, 36, 920.0, 0},
++	{159, 37, 920.5, 1},
++	{161, 38, 921.0, 0},
++	{163, 55, 921.5, 3},
++	{165, 40, 922.0, 0},
++	{167, 41, 922.5, 1},
++	{169, 42, 923.0, 0},
++	{171, 59, 923.5, 2},
++	{173, 44, 924.0, 0},
++	{175, 45, 924.5, 1},
++	{177, 46, 925.0, 0},
++
++	/* 8MHz Chan 43 section */
++	{100, 36, 920.0, 0},
++	{102, 37, 920.5, 1},
++	{104, 38, 921.0, 0},
++	{106, 39, 921.5, 2},
++	{108, 40, 922.0, 0},
++	{110, 41, 922.5, 1},
++	{112, 42, 923.0, 0},
++	{114, 43, 923.5, 3},
++	{116, 44, 924.0, 0},
++	{118, 45, 924.5, 1},
++	{120, 46, 925.0, 0},
++	{122, 47, 925.5, 2},
++	{124, 48, 926.0, 0},
++	{126, 49, 926.5, 1},
++	{128, 50, 927.0, 0},
++};
++
++/* BR map */
++static channel_to_halow_freq_t br_s1g_channels[] = {
++	/* 1Mhz */
++	{132, 1,  902.5, 0},
++	{136, 3,  903.5, 0},
++	{36,  5,  904.5, 0},
++	{40,  7,  905.5, 0},
++	{44,  9,  906.5, 0},
++	{112, 27, 915.5, 0},
++	{116, 29, 916.5, 0},
++	{120, 31, 917.5, 0},
++	{124, 33, 918.5, 0},
++	{128, 35, 919.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	{169, 47, 925.5, 0},
++	{173, 49, 926.5, 0},
++	{177, 51, 927.5, 0},
++
++	/* 2Mhz */
++	{134, 2,  903, 1},
++	{38,  6,  905, 1},
++	{118, 30, 917, 1},
++	{126, 34, 919, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	{167, 46, 925, 1},
++	{175, 50, 927, 1},
++
++	/* 4 Mhz */
++	{122, 32, 918, 2},
++	{155, 40, 922, 2},
++	{171, 48, 926, 2},
++
++	/* 8 Mhz */
++	{163, 44, 924, 3},
++};
++
++/* NZ map */
++static channel_to_halow_freq_t nz_s1g_channels[] = {
++	/* 1Mhz */
++	{112, 27, 915.5, 0},
++	{116, 29, 916.5, 0},
++	{120, 31, 917.5, 0},
++	{124, 33, 918.5, 0},
++	{128, 35, 919.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	{169, 47, 925.5, 0},
++	{173, 49, 926.5, 0},
++	{177, 51, 927.5, 0},
++	/* 2Mhz */
++	{118, 30, 917, 1},
++	{126, 34, 919, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	{167, 46, 925, 1},
++	{175, 50, 927, 1},
++	/* 4 Mhz */
++	{122, 32, 918, 2},
++	{155, 40, 922, 2},
++	{171, 48, 926, 2},
++	/* 8 Mhz */
++	{163, 44, 924, 3},
++};
++
++/* EU map */
++static channel_to_halow_freq_t eu_s1g_channels[] = {
++	/* 1Mhz */
++	{132, 1, 863.5, 0},
++	{136, 3, 864.5, 0},
++	{36, 5, 865.5, 0},
++	{40, 7, 866.5, 0},
++	{44, 9, 867.5, 0},
++	/* 2Mhz */
++	{134, 2, 864.0, 1},
++	{38, 6, 866.0, 1},
++};
++
++
++/* GB map */
++static channel_to_halow_freq_t gb_s1g_channels[] = {
++	/* 1Mhz */
++	{132, 1, 863.5, 0},
++	{136, 3, 864.5, 0},
++	{36, 5, 865.5, 0},
++	{40, 7, 866.5, 0},
++	{44, 9, 867.5, 0},
++	/* 2Mhz */
++	{134, 2, 864.0, 1},
++	{38, 6, 866.0, 1},
++	/* 1Mhz */
++	{124, 33, 917.899, 0},
++	{128, 35, 918.899, 0},
++};
++
++
++/* IN map */
++static channel_to_halow_freq_t in_s1g_channels[] = {
++	/* 1Mhz */
++	{36, 5, 865.5, 0},
++	{40, 7, 866.5, 0},
++	{44, 9, 867.5, 0},
++};
++
++/* JP map */
++static channel_to_halow_freq_t jp_s1g_channels[] = {
++	/* 1 Mhz */
++	{108, 9, 921, 0},
++	{36, 13, 923, 0},
++	{40, 15, 924, 0},
++	{44, 17, 925, 0},
++	{48, 19, 926, 0},
++	{52, 15, 924, 0},  /* repeated channels due to overlap */
++	{56, 17, 925, 0},  /* ... */
++	{60, 19, 926, 0},  /* ... */
++	{64, 21, 927, 0},
++	/* 2Mhz */
++	{38, 2, 923.5, 1},
++	{54, 4, 924.5, 1},
++	{46, 6, 925.5, 1},
++	{62, 8, 926.5, 1},
++	/* 4Mhz */
++	{42, 36, 924.5, 2},
++	{58, 38, 925.5, 2},
++};
++
++/* KR map */
++static channel_to_halow_freq_t kr_s1g_channels[] = {
++	/* 1 Mhz */
++	{132, 1, 918, 0},
++	{136, 3, 919, 0},
++	{36, 5, 920, 0},
++	{40, 7, 921, 0},
++	{44, 9, 922, 0},
++	{48, 11, 923, 0},
++	/* 2Mhz */
++	{134, 2, 918.5, 1},
++	{38, 6, 920.5, 1},
++	{46, 10, 922.5, 1},
++	/* 4Mhz */
++	{42, 8, 921.5, 2},
++	/* 1MHz */
++	{62, 18, 926.5, 0},
++	{102, 22, 928.5, 0},
++	{106, 24, 929.5, 0},
++	/* 2MHz */
++	{64, 19, 927, 1},
++	{104, 23, 929, 1},
++};
++
++/* SG map */
++static channel_to_halow_freq_t sg_s1g_channels[] = {
++	/* 1 Mhz */
++	{40, 7, 866.5, 0},
++	{44, 9, 867.5, 0},
++	{48, 11, 868.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	/* 2Mhz */
++	{46, 10, 868, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	/* 4Mhz */
++	{155, 40, 922, 2},
++};
++
++/* CA map */
++static channel_to_halow_freq_t ca_s1g_channels[] = {
++	/* 1Mhz */
++	{132, 1, 902.5, 0},
++	{136, 3, 903.5, 0},
++	{36, 5, 904.5, 0},
++	{40, 7, 905.5, 0},
++	{44, 9, 906.5, 0},
++	{48, 11, 907.5, 0},
++	{52, 13, 908.5, 0},
++	{56, 15, 909.5, 0},
++	{60, 17, 910.5, 0},
++	{64, 19, 911.5, 0},
++	{100, 21, 912.5, 0},
++	{104, 23, 913.5, 0},
++	{108, 25, 914.5, 0},
++	{112, 27, 915.5, 0},
++	{116, 29, 916.5, 0},
++	{120, 31, 917.5, 0},
++	{124, 33, 918.5, 0},
++	{128, 35, 919.5, 0},
++	{149, 37, 920.5, 0},
++	{153, 39, 921.5, 0},
++	{157, 41, 922.5, 0},
++	{161, 43, 923.5, 0},
++	{165, 45, 924.5, 0},
++	{169, 47, 925.5, 0},
++	{173, 49, 926.5, 0},
++	{177, 51, 927.5, 0},
++	/* 2MHz */
++	{134, 2, 903, 1},
++	{38, 6, 905, 1},
++	{46, 10, 907, 1},
++	{54, 14, 909, 1},
++	{62, 18, 911, 1},
++	{102, 22, 913, 1},
++	{110, 26, 915, 1},
++	{118, 30, 917, 1},
++	{126, 34, 919, 1},
++	{151, 38, 921, 1},
++	{159, 42, 923, 1},
++	{167, 46, 925, 1},
++	{175, 50, 927, 1},
++	/* 4MHz */
++	{42, 8, 906, 2},
++	{58, 16, 910, 2},
++	{106, 24, 914, 2},
++	{122, 32, 918, 2},
++	{155, 40, 922, 2},
++	{171, 48, 926, 2},
++	/* 8MHz */
++	{50, 12, 908, 3},
++	{114, 28, 916, 3},
++	{163, 44, 924, 3},
++};
+diff --git a/include/iwinfo.h b/include/iwinfo.h
+index 2625fbd..6942013 100644
+--- a/include/iwinfo.h
++++ b/include/iwinfo.h
+@@ -19,10 +19,14 @@
+ #include <net/if.h>
+ #include <errno.h>
+ 
+-
+-#define IWINFO_BUFSIZE	24 * 1024
++// This buffer is used for assoclist which may return 8192 stations for 80211ah
++#define IWINFO_ASSOCLIST_BUFSIZE (8192 * (sizeof(struct iwinfo_assoclist_entry)))
++#define IWINFO_BUFSIZE 24 * 1024
+ #define IWINFO_ESSID_MAX_SIZE	32
+ 
++#define MHZ_TO_KHZ(freq) ((freq) * 1000)
++#define KHZ_TO_MHZ(freq) ((freq) / 1000)
++
+ enum iwinfo_80211 {
+ 	IWINFO_80211_A = 0,
+ 	IWINFO_80211_B,
+@@ -32,6 +36,7 @@ enum iwinfo_80211 {
+ 	IWINFO_80211_AD,
+ 	IWINFO_80211_AX,
+ 	IWINFO_80211_BE,
++	IWINFO_80211_AH,
+ 
+ 	/* keep last */
+ 	IWINFO_80211_COUNT
+@@ -45,6 +50,9 @@ enum iwinfo_80211 {
+ #define IWINFO_80211_AD      (1 << IWINFO_80211_AD)
+ #define IWINFO_80211_AX      (1 << IWINFO_80211_AX)
+ #define IWINFO_80211_BE      (1 << IWINFO_80211_BE)
++#define IWINFO_80211_AH		 (1 << IWINFO_80211_AH)
++
++#define S1G_CHAN_WIDTH_OFFSET		(2)
+ 
+ extern const char * const IWINFO_80211_NAMES[IWINFO_80211_COUNT];
+ 
+@@ -54,7 +62,7 @@ enum iwinfo_band {
+ 	IWINFO_BAND_5,
+ 	IWINFO_BAND_6,
+ 	IWINFO_BAND_60,
+-
++	IWINFO_BAND_900,
+ 	/* keep last */
+ 	IWINFO_BAND_COUNT
+ };
+@@ -63,6 +71,7 @@ enum iwinfo_band {
+ #define IWINFO_BAND_5        (1 << IWINFO_BAND_5)
+ #define IWINFO_BAND_6        (1 << IWINFO_BAND_6)
+ #define IWINFO_BAND_60       (1 << IWINFO_BAND_60)
++#define IWINFO_BAND_900      (1 << IWINFO_BAND_900)
+ 
+ extern const char * const IWINFO_BAND_NAMES[IWINFO_BAND_COUNT];
+ 
+@@ -143,6 +152,10 @@ enum iwinfo_freq_flag {
+ 	IWINFO_FREQ_NO_HE,
+ 	IWINFO_FREQ_NO_IR,
+ 	IWINFO_FREQ_INDOOR_ONLY,
++	IWINFO_FREQ_NO_4MHZ,
++	IWINFO_FREQ_NO_8MHZ,
++	IWINFO_FREQ_NO_16MHZ,
++	IWINFO_FREQ_S1G_NO_PRIMARY,
+ 
+ 	/* keep last */
+ 	IWINFO_FREQ_FLAG_COUNT,
+@@ -157,6 +170,10 @@ enum iwinfo_freq_flag {
+ #define IWINFO_FREQ_NO_HE          (1 << IWINFO_FREQ_NO_HE)
+ #define IWINFO_FREQ_NO_IR          (1 << IWINFO_FREQ_NO_IR)
+ #define IWINFO_FREQ_INDOOR_ONLY    (1 << IWINFO_FREQ_INDOOR_ONLY)
++#define IWINFO_FREQ_NO_4MHZ        (1 << IWINFO_FREQ_NO_4MHZ)
++#define IWINFO_FREQ_NO_8MHZ        (1 << IWINFO_FREQ_NO_8MHZ)
++#define IWINFO_FREQ_NO_16MHZ       (1 << IWINFO_FREQ_NO_16MHZ)
++#define IWINFO_FREQ_S1G_NO_PRIMARY (1 << IWINFO_FREQ_S1G_NO_PRIMARY)
+ 
+ extern const char * const IWINFO_FREQ_FLAG_NAMES[IWINFO_FREQ_FLAG_COUNT];
+ 
+@@ -237,6 +254,7 @@ struct iwinfo_rate_entry {
+ 	uint8_t is_vht:1;
+ 	uint8_t is_he:1;
+ 	uint8_t is_eht:1;
++	uint8_t is_s1g:1;
+ 	uint8_t he_gi;
+ 	uint8_t he_dcm;
+ 	uint8_t mhz;
+@@ -284,6 +302,7 @@ struct iwinfo_survey_entry {
+ 	uint64_t rxtime;
+ 	uint64_t txtime;
+ 	uint32_t mhz;
++	uint32_t offset;
+ 	uint8_t noise;
+ };
+ 
+@@ -296,6 +315,7 @@ struct iwinfo_freqlist_entry {
+ 	uint8_t band;
+ 	uint8_t channel;
+ 	uint32_t mhz;
++	uint32_t offset;
+ 	uint8_t restricted;
+ 	uint32_t flags;
+ };
+@@ -307,6 +327,15 @@ struct iwinfo_crypto_entry {
+ 	uint16_t pair_ciphers;
+ 	uint8_t auth_suites;
+ 	uint8_t auth_algs;
++
++	/* RSNXE data */
++	uint8_t prot_twt:1;
++	uint8_t sae_h2e:1;
++	uint8_t sae_pk:1;
++	uint8_t secure_ltf:1;
++	uint8_t secure_rtt:1;
++	uint8_t prot_range_neg:1;
++	uint8_t pad0:2;
+ };
+ 
+ struct iwinfo_scanlist_ht_chan_entry {
+@@ -321,6 +350,12 @@ struct iwinfo_scanlist_vht_chan_entry {
+ 	uint8_t center_chan_2;
+ };
+ 
++struct iwinfo_scanlist_s1g_chan_entry {
++	uint8_t primary_chan;
++	uint8_t center_chan;
++	uint8_t chan_width;
++};
++
+ extern const char * const ht_secondary_offset[4];
+ /* 0 = 20 MHz
+    1 = 40 MHz or higher (refer to vht if supported) */
+@@ -344,6 +379,7 @@ struct iwinfo_scanlist_entry {
+ 	uint8_t band;
+ 	uint8_t channel;
+ 	uint32_t mhz;
++	uint32_t offset;
+ 	uint8_t signal;
+ 	uint8_t quality;
+ 	uint8_t quality_max;
+@@ -352,6 +388,7 @@ struct iwinfo_scanlist_entry {
+ 	struct iwinfo_scanlist_vht_chan_entry vht_chan_info;
+ 	struct iwinfo_scanlist_vht_chan_entry he_chan_info;
+ 	struct iwinfo_scanlist_vht_chan_entry eht_chan_info;
++	struct iwinfo_scanlist_s1g_chan_entry s1g_chan_info;
+ };
+ 
+ struct iwinfo_country_entry {
+@@ -384,6 +421,12 @@ struct iwinfo_hardware_entry {
+ 	char compatible[128];
+ };
+ 
++enum iwinfo_width_type {
++	IWINFO_WIDTH_HT,
++	IWINFO_WIDTH_VHT,
++	IWINFO_WIDTH_MHZ,
++};
++
+ extern const struct iwinfo_iso3166_label IWINFO_ISO3166_NAMES[];
+ 
+ #define IWINFO_HARDWARE_FILE	"/usr/share/libiwinfo/devices.txt"
+@@ -397,6 +440,7 @@ struct iwinfo_ops {
+ 	int (*channel)(const char *, int *);
+ 	int (*center_chan1)(const char *, int *);
+ 	int (*center_chan2)(const char *, int *);
++	int (*center_width)(const char *, int *);
+ 	int (*frequency)(const char *, int *);
+ 	int (*frequency_offset)(const char *, int *);
+ 	int (*txpower)(const char *, int *);
+@@ -437,6 +481,7 @@ extern const struct iwinfo_ops wext_ops;
+ extern const struct iwinfo_ops madwifi_ops;
+ extern const struct iwinfo_ops nl80211_ops;
+ extern const struct iwinfo_ops wl_ops;
++extern const struct iwinfo_ops dot11ah_ops;
+ 
+ #include "iwinfo/utils.h"
+ 
+diff --git a/include/iwinfo/utils.h b/include/iwinfo/utils.h
+index fbd7d6c..13d6e82 100644
+--- a/include/iwinfo/utils.h
++++ b/include/iwinfo/utils.h
+@@ -67,6 +67,7 @@ int iwinfo_hardware_id_from_mtd(struct iwinfo_hardware_id *id);
+ 
+ void iwinfo_parse_rsn(struct iwinfo_crypto_entry *c, uint8_t *data, uint8_t len,
+ 					  uint16_t defcipher, uint8_t defauth);
++void iwinfo_parse_rsnxe(struct iwinfo_crypto_entry *c, uint8_t *data, uint8_t len);
+ 
+ struct uci_section *iwinfo_uci_get_radio(const char *name, const char *type);
+ void iwinfo_uci_free(void);
+@@ -74,4 +75,23 @@ void iwinfo_uci_free(void);
+ int iwinfo_ubus_query(const char *ifname, const char *field,
+                       char *buf, size_t len);
+ 
++/*
++For a 1 MHz Wi-Fi HaLow channel, the theoretical RSSI range can be from -120 dBm to +30 dBm. When two APs are
++placed next to each other, the chip may report a positive RSSI value. Based on discussions with the hardware team,
++the chip may report icorrect RSSI when the signal is too strong.
++However, the aim is to pass the recieved RSSI as is to the upper layer.
++
++The 'iwinfo' utility assumes RSSI will always be negative and maps (0) to (-256). It interprets positive
++RSSI values incorrectly and wraps them into a negative numbers. For example, a signal strength reported
++as 1 dBm to 30 dBm is incorrectly shown as -255 dBm to -226 dBm. This is because 'iwinfo' stores the signal
++ value as uint8_t, but while printing, it casts it to a signed value, leading to incorrect negative numbers.
++This API makes room for positive RSSI by converting into signed interger
++(128) to (256) maps to (-128) - (  0)
++(  0) to (127) maps to (   0) - (127)
++*/
++static inline int iwinfo_sanitise_rssi(uint8_t signal) {
++	if (signal < 128) return signal;
++	return (signal - 0x100);
++}
++
+ #endif
+diff --git a/iwinfo_cli.c b/iwinfo_cli.c
+index 84a9833..ab71ae6 100644
+--- a/iwinfo_cli.c
++++ b/iwinfo_cli.c
+@@ -69,12 +69,14 @@ static char * format_channel(int ch)
+ 
+ static char * format_frequency(int freq)
+ {
+-	static char buf[11];
++	static char buf[15];
+ 
+ 	if (freq <= 0)
+ 		snprintf(buf, sizeof(buf), "unknown");
++	else if (freq < MHZ_TO_KHZ(1000))
++		snprintf(buf, sizeof(buf), "%.3f MHz", (float)freq / 1000.0);
+ 	else
+-		snprintf(buf, sizeof(buf), "%.3f GHz", ((float)freq / 1000.0));
++		snprintf(buf, sizeof(buf), "%.3f GHz", ((float)freq / 1000000.0));
+ 
+ 	return buf;
+ }
+@@ -297,7 +299,15 @@ static char * format_assocrate(struct iwinfo_rate_entry *r)
+ 		p += snprintf(p, l, "%s", format_rate(r->rate));
+ 		l = sizeof(buf) - (p - buf);
+ 
+-		if (r->is_ht)
++		if (r->is_s1g)
++		{
++			p += snprintf(p, l, ", S1G-MCS %d, %dMHz", r->mcs, r->mhz);
++			l = sizeof(buf) - (p - buf);
++
++			p += snprintf(p, l, ", S1G-NSS %d", r->nss);
++			l = sizeof(buf) - (p - buf);
++		}
++		else if (r->is_ht)
+ 		{
+ 			p += snprintf(p, l, ", MCS %d, %dMHz", r->mcs, r->mhz);
+ 			l = sizeof(buf) - (p - buf);
+@@ -343,15 +353,15 @@ static char * format_assocrate(struct iwinfo_rate_entry *r)
+ 	return buf;
+ }
+ 
+-static const char* format_chan_width(bool vht, uint8_t width)
++static const char* format_chan_width(enum iwinfo_width_type width_type, uint8_t width)
+ {
+-	if (!vht && width < ARRAY_SIZE(ht_chan_width))
++	if (width_type == IWINFO_WIDTH_HT && width < ARRAY_SIZE(ht_chan_width))
+ 		switch (ht_chan_width[width]) {
+ 			case 20: return "20 MHz";
+ 			case 2040: return "40 MHz or higher";
+ 		}
+ 
+-	if (vht && width < ARRAY_SIZE(vht_chan_width))
++	if (width_type == IWINFO_WIDTH_VHT && width < ARRAY_SIZE(vht_chan_width))
+ 		switch (vht_chan_width[width]) {
+ 			case 40: return "20 or 40 MHz";
+ 			case 80: return "80 MHz";
+@@ -359,6 +369,12 @@ static const char* format_chan_width(bool vht, uint8_t width)
+ 			case 160: return "160 MHz";
+ 		}
+ 
++	if (width_type == IWINFO_WIDTH_MHZ) {
++		static char buf[12];
++		snprintf(buf, sizeof(buf), "%d MHz", width);
++		return buf;
++	}
++
+ 	return "unknown";
+ }
+ 
+@@ -440,10 +456,14 @@ static char * print_frequency_offset(const struct iwinfo_ops *iw, const char *if
+ 
+ 	if (iw->frequency_offset(ifname, &off))
+ 		snprintf(buf, sizeof(buf), "unknown");
+-	else if (off != 0)
+-		snprintf(buf, sizeof(buf), "%.3f GHz", ((float)off / 1000.0));
+-	else
++	else if (off == 0)
+ 		snprintf(buf, sizeof(buf), "none");
++	else if (off < 1000)
++		snprintf(buf, sizeof(buf), "%d kHz", off);
++	else if (off < MHZ_TO_KHZ(1000))
++		snprintf(buf, sizeof(buf), "%.3f MHz", ((float)off / 1000.0));
++	else
++		snprintf(buf, sizeof(buf), "%.3f GHz", ((float)off / 1000000.0));
+ 
+ 	return buf;
+ }
+@@ -508,6 +528,15 @@ static char * print_center_chan2(const struct iwinfo_ops *iw, const char *ifname
+ 	return format_channel(ch);
+ }
+ 
++static char * print_center_chan_width(const struct iwinfo_ops *iw, const char *ifname)
++{
++	int width;
++	if (iw->center_width(ifname, &width))
++		width = -1;
++
++	return format_chan_width(IWINFO_WIDTH_MHZ, width);
++}
++
+ static char * print_frequency(const struct iwinfo_ops *iw, const char *ifname)
+ {
+ 	int freq;
+@@ -647,7 +676,8 @@ static void print_info(const struct iwinfo_ops *iw, const char *ifname)
+ 	if (iw->center_chan1 != NULL) {
+ 		printf("          Center Channel 1: %s",
+ 			print_center_chan1(iw, ifname));
+-		printf(" 2: %s\n", print_center_chan2(iw, ifname));
++		printf("  2: %s", print_center_chan2(iw, ifname));
++		printf("  Width: %s\n", print_center_chan_width(iw, ifname));
+ 	}
+ 	printf("          Tx-Power: %s  Link Quality: %s/%s\n",
+ 		print_txpower(iw, ifname),
+@@ -675,7 +705,6 @@ static void print_info(const struct iwinfo_ops *iw, const char *ifname)
+ 		print_phyname(iw, ifname));
+ }
+ 
+-
+ static void print_scanlist(const struct iwinfo_ops *iw, const char *ifname)
+ {
+ 	int i, x, len;
+@@ -704,11 +733,11 @@ static void print_scanlist(const struct iwinfo_ops *iw, const char *ifname)
+ 			format_ssid(e->ssid));
+ 		printf("          Mode: %s  Frequency: %s  Band: %s  Channel: %s\n",
+ 			IWINFO_OPMODE_NAMES[e->mode],
+-			format_frequency(e->mhz),
++			format_frequency(MHZ_TO_KHZ(e->mhz) + e->offset),
+ 			format_band(e->band),
+ 			format_channel(e->channel));
+ 		printf("          Signal: %s  Quality: %s/%s\n",
+-			format_signal(e->signal - 0x100),
++			format_signal(iwinfo_sanitise_rssi(e->signal)),
+ 			format_quality(e->quality),
+ 			format_quality_max(e->quality_max));
+ 		printf("          Encryption: %s\n",
+@@ -720,7 +749,7 @@ static void print_scanlist(const struct iwinfo_ops *iw, const char *ifname)
+ 			printf("                    Secondary Channel Offset: %s\n",
+ 				ht_secondary_offset[e->ht_chan_info.secondary_chan_off]);
+ 			printf("                    Channel Width: %s\n",
+-				format_chan_width(false, e->ht_chan_info.chan_width));
++				format_chan_width(IWINFO_WIDTH_HT, e->ht_chan_info.chan_width));
+ 		}
+ 
+ 		if (e->vht_chan_info.center_chan_1) {
+@@ -730,7 +759,17 @@ static void print_scanlist(const struct iwinfo_ops *iw, const char *ifname)
+ 			printf("                    Center Frequency 2: %d\n",
+ 				 e->vht_chan_info.center_chan_2);
+ 			printf("                    Channel Width: %s\n",
+-				format_chan_width(true, e->vht_chan_info.chan_width));
++				format_chan_width(IWINFO_WIDTH_VHT, e->vht_chan_info.chan_width));
++		}
++
++		if (e->s1g_chan_info.primary_chan) {
++			printf("          S1G Operation:\n");
++			printf("                    Primary Channel: %d\n",
++				 e->s1g_chan_info.primary_chan);
++			printf("                    Operating Channel: %d\n",
++				 e->s1g_chan_info.center_chan);
++			printf("                    Channel Width: %s\n",
++				format_chan_width(IWINFO_WIDTH_MHZ, e->s1g_chan_info.chan_width));
+ 		}
+ 
+ 		if (e->he_chan_info.center_chan_1) {
+@@ -809,7 +848,7 @@ static void print_freqlist(const struct iwinfo_ops *iw, const char *ifname)
+ 
+ 		printf("%s %s (Band: %s, Channel %s) %s\n",
+ 			(freq == e->mhz) ? "*" : " ",
+-			format_frequency(e->mhz),
++			format_frequency(MHZ_TO_KHZ(e->mhz) + e->offset),
+ 			format_band(e->band),
+ 			format_channel(e->channel),
+ 			format_freqflags(e->flags));
+@@ -820,18 +859,23 @@ static void print_freqlist(const struct iwinfo_ops *iw, const char *ifname)
+ static void print_assoclist(const struct iwinfo_ops *iw, const char *ifname)
+ {
+ 	int i, len;
+-	char buf[IWINFO_BUFSIZE];
+ 	struct iwinfo_assoclist_entry *e;
++	char *buf = malloc(IWINFO_ASSOCLIST_BUFSIZE);
++
++	if (!buf) {
++		printf("Memory error\n");
++		return;
++	}
+ 
+ 	if (iw->assoclist(ifname, buf, &len))
+ 	{
+ 		printf("No information available\n");
+-		return;
++		goto err;
+ 	}
+ 	else if (len <= 0)
+ 	{
+ 		printf("No station connected\n");
+-		return;
++		goto err;
+ 	}
+ 
+ 	for (i = 0; i < len; i += sizeof(struct iwinfo_assoclist_entry))
+@@ -858,6 +902,9 @@ static void print_assoclist(const struct iwinfo_ops *iw, const char *ifname)
+ 		printf("	expected throughput: %s\n\n",
+ 			format_rate(e->thr));
+ 	}
++err:
++	free(buf);
++	return;
+ }
+ 
+ 
+@@ -958,7 +1005,7 @@ int main(int argc, char **argv)
+ 	char *p;
+ 	const struct iwinfo_ops *iw;
+ 	glob_t globbuf;
+-
++	
+ 	if (argc > 1 && argc < 3)
+ 	{
+ 		fprintf(stderr,
+@@ -1077,7 +1124,6 @@ int main(int argc, char **argv)
+ 			}
+ 		}
+ 	}
+-
+ 	iwinfo_finish();
+ 
+ 	return rv;
+diff --git a/iwinfo_lib.c b/iwinfo_lib.c
+index 7b1d5ef..6fc52d0 100644
+--- a/iwinfo_lib.c
++++ b/iwinfo_lib.c
+@@ -31,6 +31,7 @@ const char * const IWINFO_80211_NAMES[IWINFO_80211_COUNT] = {
+ 	"ad",
+ 	"ax",
+ 	"be",
++	"ah",
+ };
+ 
+ const char * const IWINFO_BAND_NAMES[IWINFO_BAND_COUNT] = {
+@@ -38,6 +39,7 @@ const char * const IWINFO_BAND_NAMES[IWINFO_BAND_COUNT] = {
+ 	"5 GHz",
+ 	"6 GHz",
+ 	"60 GHz",
++	"900 MHz",
+ };
+ 
+ const char * const IWINFO_CIPHER_NAMES[IWINFO_CIPHER_COUNT] = {
+@@ -112,6 +114,10 @@ const char * const IWINFO_FREQ_FLAG_NAMES[IWINFO_FREQ_FLAG_COUNT] = {
+ 	"NO_HE",
+ 	"NO_IR",
+ 	"INDOOR_ONLY",
++	"NO_4MHZ",
++	"NO_8MHZ",
++	"NO_16MHZ",
++	"NO_PRIMARY",
+ };
+ 
+ const char * const ht_secondary_offset[4] = {
+@@ -215,6 +221,7 @@ const struct iwinfo_iso3166_label IWINFO_ISO3166_NAMES[] = {
+ 	{ 0x4552 /* ER */, "Eritrea" },
+ 	{ 0x4553 /* ES */, "Spain" },
+ 	{ 0x4554 /* ET */, "Ethiopia" },
++	{ 0x4555 /* EU */, "European Union" },  // Fake country; used by morse driver as region
+ 	{ 0x4649 /* FI */, "Finland" },
+ 	{ 0x464A /* FJ */, "Fiji" },
+ 	{ 0x464B /* FK */, "Falkland Islands" },
+@@ -398,6 +405,7 @@ const struct iwinfo_iso3166_label IWINFO_ISO3166_NAMES[] = {
+ 
+ static const struct iwinfo_ops *backends[] = {
+ #ifdef USE_NL80211
++	&dot11ah_ops,
+ 	&nl80211_ops,
+ #endif
+ #ifdef USE_MADWIFI
+diff --git a/iwinfo_lua.c b/iwinfo_lua.c
+index fbe8c7c..1143ed5 100644
+--- a/iwinfo_lua.c
++++ b/iwinfo_lua.c
+@@ -282,6 +282,9 @@ static void set_rateinfo(lua_State *L, struct iwinfo_rate_entry *r, bool rx)
+ 	lua_pushboolean(L, r->is_eht);
+ 	lua_setfield(L, -2, rx ? "rx_eht" : "tx_eht");
+ 
++	lua_pushboolean(L, r->is_s1g);
++	lua_setfield(L, -2, rx ? "rx_s1g" : "tx_s1g");
++
+ 	lua_pushnumber(L, r->mhz_hi * 256 + r->mhz);
+ 	lua_setfield(L, -2, rx ? "rx_mhz" : "tx_mhz");
+ 
+@@ -296,7 +299,7 @@ static void set_rateinfo(lua_State *L, struct iwinfo_rate_entry *r, bool rx)
+ 		lua_pushboolean(L, r->is_short_gi);
+ 		lua_setfield(L, -2, rx ? "rx_short_gi" : "tx_short_gi");
+ 	}
+-	else if (r->is_vht || r->is_he | r->is_eht)
++	else if (r->is_vht || r->is_he || r->is_eht || r->is_s1g)
+ 	{
+ 		lua_pushnumber(L, r->mcs);
+ 		lua_setfield(L, -2, rx ? "rx_mcs" : "tx_mcs");
+@@ -317,7 +320,7 @@ static void set_rateinfo(lua_State *L, struct iwinfo_rate_entry *r, bool rx)
+ 			lua_setfield(L, -2, rx ? "rx_eht_gi" : "tx_eht_gi");
+ 		}
+ 
+-		if (r->is_vht) {
++		if (r->is_vht || r->is_s1g) {
+ 			lua_pushboolean(L, r->is_short_gi);
+ 			lua_setfield(L, -2, rx ? "rx_short_gi" : "tx_short_gi");
+ 		}
+@@ -328,13 +331,17 @@ static void set_rateinfo(lua_State *L, struct iwinfo_rate_entry *r, bool rx)
+ static int iwinfo_L_assoclist(lua_State *L, int (*func)(const char *, char *, int *))
+ {
+ 	int i, len;
+-	char rv[IWINFO_BUFSIZE];
+ 	char macstr[18];
+ 	const char *ifname = luaL_checkstring(L, 1);
+ 	struct iwinfo_assoclist_entry *e;
++	char *rv = malloc(IWINFO_ASSOCLIST_BUFSIZE);
++	if (!rv)
++	{
++		lua_pushnil(L);
++		return 1;
++	}
+ 
+ 	lua_newtable(L);
+-	memset(rv, 0, sizeof(rv));
+ 
+ 	if (!(*func)(ifname, rv, &len))
+ 	{
+@@ -375,6 +382,7 @@ static int iwinfo_L_assoclist(lua_State *L, int (*func)(const char *, char *, in
+ 		}
+ 	}
+ 
++	free(rv);
+ 	return 1;
+ }
+ 
+@@ -564,6 +572,11 @@ static int iwinfo_L_hwmodelist(lua_State *L, int (*func)(const char *, int *))
+ 
+ 		lua_pushboolean(L, hwmodes & IWINFO_80211_BE);
+ 		lua_setfield(L, -2, "be");
++		lua_pushboolean(L, hwmodes & IWINFO_80211_AH);
++		lua_setfield(L, -2, "ah");
++
++		lua_pushboolean(L, hwmodes & IWINFO_80211_AH);
++		lua_setfield(L, -2, "ah");
+ 
+ 		return 1;
+ 	}
+diff --git a/iwinfo_madwifi.c b/iwinfo_madwifi.c
+index d27e6c9..baa7cde 100644
+--- a/iwinfo_madwifi.c
++++ b/iwinfo_madwifi.c
+@@ -412,7 +412,7 @@ static int madwifi_get_frequency(const char *ifname, int *buf)
+ 
+ 	if( madwifi_wrq(&wrq, ifname, SIOCGIWFREQ, NULL, 0) >= 0 )
+ 	{
+-		*buf = (uint16_t)(wrq.u.freq.m / 100000);
++		*buf = MHZ_TO_KHZ(uint16_t)(wrq.u.freq.m / 100000);
+ 		return 0;
+ 	}
+ 
+@@ -929,6 +929,7 @@ static int madwifi_get_freqlist(const char *ifname, char *buf, int *len)
+ 		for( i = 0; i < chans.ic_nchans; i++ )
+ 		{
+ 			entry.mhz        = chans.ic_chans[i].ic_freq;
++			entry.offset     = 0;
+ 			entry.channel    = chans.ic_chans[i].ic_ieee;
+ 			entry.restricted = 0;
+ 
+@@ -1115,7 +1116,7 @@ static int madwifi_get_frequency_offset(const char *ifname, int *buf)
+ 	if (!(hw = madwifi_get_hardware_entry(ifname)))
+ 		return -1;
+ 
+-	*buf = hw->frequency_offset;
++	*buf = MHZ_TO_KHZ(hw->frequency_offset);
+ 	return 0;
+ }
+ 
+diff --git a/iwinfo_morsecli.c b/iwinfo_morsecli.c
+new file mode 100644
+index 0000000..dda1977
+--- /dev/null
++++ b/iwinfo_morsecli.c
+@@ -0,0 +1,150 @@
++/*
++ * iwinfo - Wireless Information Library - morsecli interface
++ *
++ *   Copyright (C) 2023 Morse Micro
++ *
++ * The iwinfo library is free software: you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License version 2
++ * as published by the Free Software Foundation.
++ *
++ * The iwinfo library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
++ * See the GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with the iwinfo library. If not, see http://www.gnu.org/licenses/.
++ */
++
++#include <stdarg.h>
++#include <stdlib.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
++
++/* popen using exec (rather than like system()).
++ *
++ * Since I have an irrational dislike of using /bin/sh unnecessarily,
++ * and we're potentially calling this quite a lot :(
++ */
++static FILE *execvp_popen_read(const char *file, const char *const argv[]) 
++{
++	int pipefd[2];
++
++	if (pipe(pipefd)) return NULL;
++
++	switch (fork())
++	{
++	case 0: /* child */
++		close(pipefd[0]);
++		dup2(pipefd[1], STDOUT_FILENO);
++		freopen("/dev/null", "w", stderr);  /* throw away stderr, to avoid noise in output */
++		execvp(file, (char * const*)argv);
++		exit(1);
++		break;
++	default: /* parent */
++		close(pipefd[1]);
++		return fdopen(pipefd[0], "r");
++	case -1:
++		close(pipefd[1]);
++		return NULL;
++	}
++}
++
++/*
++ * Remove leading and trailing spaces from a string.
++ * The first trailing space is overwritten with '\0'.
++ * Returns a pointer to the first non-space character in the string.
++ */
++static char *strip(char *s)
++{
++	char *start;
++	char *end;
++
++	if (!s)
++		return s;
++
++	start = s;
++	end = s + strlen(s) - 1;
++
++	while (*start == ' ')
++		start++;
++
++	while ((end >= start) && (*end == ' '))
++		*end-- = '\0';
++
++	return start;
++}
++
++/* Query particular stats from morse_cli.
++ *
++ * Style of function echos nl80211_hostapd_query.
++ *
++ * This is the YAGNI version of this, since hopefully
++ * it will be replaced by netlink queries in time.
++ *
++ * I don't use morse_cli's filter, since it's hard to construct
++ * a regex covering all the possible options (and filter
++ * doesn't do anything smart and still queries all the stats,
++ * so we may as well not use the regex engine at all).
++ *
++ * Notably:
++ *  - uses the plain text output rather than JSON
++ *    (which means it can't handle nested stats)
++ *  - only handles integer stats
++ */
++int __morse_cli_stats_query(const char *ifname, ...)
++{
++	va_list ap, ap_cur;
++	int *dest;
++	char *search, *key, *val, buf[128];
++	int found = 0;
++	FILE *fp;
++	/* For now, the only stat we want is noise,
++	 * so restrict to PHY core.
++	 */
++	const char *const argv[] = {"morse_cli", "-i", ifname, "stats", "-u", NULL};
++
++	fp = execvp_popen_read("morse_cli", argv);
++
++	if (!fp)
++		return 0;
++
++	va_start(ap, ifname);
++
++	/* iterate applicable lines and copy found values into dest buffers */
++	while (fgets(buf, sizeof(buf), fp))
++	{
++		key = strtok(buf, ":\n");
++		val = strtok(NULL, "\n");
++
++		if (!key || !val || !*key)
++			continue;
++
++		key = strip(key);
++		val = strip(val);
++
++		va_copy(ap_cur, ap);
++
++		while ((search = va_arg(ap_cur, char *)) != NULL)
++		{
++			dest = va_arg(ap_cur, int *);
++
++			if (!strcmp(search, key))
++			{
++				*dest = atoi(val);
++				found++;
++				break;
++			}
++		}
++
++		va_end(ap_cur);
++	}
++
++	va_end(ap);
++
++	fclose(fp);
++
++	return found;
++}
+diff --git a/iwinfo_morsecli.h b/iwinfo_morsecli.h
+new file mode 100644
+index 0000000..320f433
+--- /dev/null
++++ b/iwinfo_morsecli.h
+@@ -0,0 +1,27 @@
++/*
++ * iwinfo - Wireless Information Library - morsecli headers
++ *
++ *   Copyright (C) 2023 Morse Micro
++ *
++ * The iwinfo library is free software: you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License version 2
++ * as published by the Free Software Foundation.
++ *
++ * The iwinfo library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
++ * See the GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with the iwinfo library. If not, see http://www.gnu.org/licenses/.
++ */
++
++#ifndef __IWINFO_MORSECLI_H_
++#define __IWINFO_MORSECLI_H_
++
++#define morse_cli_stats_query(ifname, ...) \
++	__morse_cli_stats_query(ifname, ##__VA_ARGS__, NULL)
++
++int __morse_cli_stats_query(const char *ifname, ...);
++
++#endif
+\ No newline at end of file
+diff --git a/iwinfo_nl80211.c b/iwinfo_nl80211.c
+index 4dedff4..6593851 100644
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -2,6 +2,7 @@
+  * iwinfo - Wireless Information Library - NL80211 Backend
+  *
+  *   Copyright (C) 2010-2013 Jo-Philipp Wich <xm@subsignal.org>
++ *   Copyright 2022 Morse Micro
+  *
+  * The iwinfo library is free software: you can redistribute it and/or
+  * modify it under the terms of the GNU General Public License version 2
+@@ -29,8 +30,12 @@
+ #include <stdarg.h>
+ #include <endian.h>
+ #include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++#include <stdbool.h>
+ 
+ #include "iwinfo_nl80211.h"
++#include "iwinfo_morsecli.h"
+ 
+ #define min(x, y) ((x) < (y)) ? (x) : (y)
+ 
+@@ -38,6 +43,12 @@
+ 
+ static struct nl80211_state *nls = NULL;
+ 
++static enum scanmode {
++	SCANMODE_DEFAULT,  /* prefer wpactl, then nl80211 passive */
++	SCANMODE_PASSIVE,  /* nl80211 passive */
++	SCANMODE_ACTIVE,   /* nl80211 active */
++};
++
+ static void nl80211_close(void)
+ {
+ 	if (nls)
+@@ -166,6 +177,8 @@ static int nl80211_get_band(int nla_type)
+ 		return IWINFO_BAND_6;
+ 	case NL80211_BAND_60GHZ:
+ 		return IWINFO_BAND_60;
++	case NL80211_BAND_S1GHZ:
++		return IWINFO_BAND_900;
+ 	}
+ 
+ 	return 0;
+@@ -409,8 +422,11 @@ static int nl80211_phy_idx_from_uci(const char *name)
+ 	int idx = -1;
+ 
+ 	s = iwinfo_uci_get_radio(name, "mac80211");
+-	if (!s)
+-		goto out;
++	if (!s){
++		s = iwinfo_uci_get_radio(name, "morse");
++		if(!s)
++			goto out;
++	}
+ 
+ 	opt = uci_lookup_option_string(uci_ctx, s, "path");
+ 	idx = nl80211_phy_idx_from_path(opt);
+@@ -682,21 +698,40 @@ static int __nl80211_wait(const char *family, const char *group, ...)
+  */
+ static int nl80211_freq2channel(int freq)
+ {
+-	if (freq == 2484)
++	if (freq < 1000000)
++	{
++		/*
++		* S1G channels are region-dependent,
++		* so resolving channel index from frequency
++		* requires investigating the frequency
++		* to determine region
++		*/
++		if (freq > 902000) {
++			/* Check for US freq offset */
++			if (!(freq % 500))
++				return (freq - 902000) / 500;
++			/* Otherwise use the EU freq offset */
++			return (freq - 901400) / 500;
++		} else {
++			return (freq - 863000) / 500;
++		}
++	}
++
++	if (freq == MHZ_TO_KHZ(2484))
+ 		return 14;
+-	else if (freq < 2484)
+-		return (freq - 2407) / 5;
+-	else if (freq >= 4910 && freq <= 4980)
+-		return (freq - 4000) / 5;
+-	else if (freq < 5925)
+-		return (freq - 5000) / 5;
+-	else if (freq == 5935)
++	else if (freq < MHZ_TO_KHZ(2484))
++		return (freq - MHZ_TO_KHZ(2407)) / MHZ_TO_KHZ(5);
++	else if (freq >= MHZ_TO_KHZ(4910) && freq <= MHZ_TO_KHZ(4980))
++		return (freq - MHZ_TO_KHZ(4000)) / MHZ_TO_KHZ(5);
++	else if (freq < MHZ_TO_KHZ(5925))
++		return (freq - MHZ_TO_KHZ(5000)) / MHZ_TO_KHZ(5);
++	else if (freq == MHZ_TO_KHZ(5935))
+ 		return 2;
+-	else if (freq <= 45000) /* DMG band lower limit */
++	else if (freq <= MHZ_TO_KHZ(45000)) /* DMG band lower limit */
+ 		/* see 802.11ax D6.1 27.3.22.2 */
+-		return (freq - 5950) / 5;
+-	else if (freq >= 58320 && freq <= 70200)
+-		return (freq - 56160) / 2160;
++		return (freq - MHZ_TO_KHZ(5950)) / MHZ_TO_KHZ(5);
++	else if (freq >= MHZ_TO_KHZ(58320) && freq <= MHZ_TO_KHZ(70200))
++		return (freq - MHZ_TO_KHZ(56160)) / MHZ_TO_KHZ(2160);
+ 	else
+ 		return 0;
+ }
+@@ -716,29 +751,29 @@ static int nl80211_channel2freq(const int channel, const char *band, const int o
+ 	if (!band || band[0] != 'a')
+ 	{
+ 		if (channel == 14)
+-			return 2484;
++			return MHZ_TO_KHZ(2484);
+ 		else if (channel < 14)
+-			return (channel * 5) + 2407;
++			return MHZ_TO_KHZ((channel * 5) + 2407);
+ 	}
+ 	else if (strcmp(band, "ad")  == 0)
+ 	{
+ 		if (channel < 7)
+-			return 56160 + 2160 * channel;
++			return MHZ_TO_KHZ(56160 + 2160 * channel);
+ 	}
+ 	// 6GHz: opclass between 131 and 137
+ 	else if (opclass >= 131 && opclass <= 137)
+ 	{
+ 		if (channel == 2)
+-			return 5935;
++			return MHZ_TO_KHZ(5935);
+ 		if (channel < 233)
+-			return (channel * 5) + 5950;
++			return MHZ_TO_KHZ((channel * 5) + 5950);
+ 	}
+ 	else
+ 	{
+ 		if (channel >= 182 && channel <= 196)
+-			return (channel * 5) + 4000;
++			return MHZ_TO_KHZ((channel * 5) + 4000);
+ 		else
+-			return (channel * 5) + 5000;
++			return MHZ_TO_KHZ((channel * 5) + 5000);
+ 	}
+ 
+ 	return 0;
+@@ -746,13 +781,15 @@ static int nl80211_channel2freq(const int channel, const char *band, const int o
+ 
+ static uint8_t nl80211_freq2band(int freq)
+ {
+-	if (freq >= 2412 && freq <= 2484)
++	if (freq < MHZ_TO_KHZ(1000))
++		return IWINFO_BAND_900;
++	else if (freq >= MHZ_TO_KHZ(2412) && freq <= MHZ_TO_KHZ(2484))
+ 		return IWINFO_BAND_24;
+-	else if (freq >= 5160 && freq <= 5885)
++	else if (freq >= MHZ_TO_KHZ(5160) && freq <= MHZ_TO_KHZ(5885))
+ 		return IWINFO_BAND_5;
+-	else if (freq >= 5925 && freq <= 7125)
++	else if (freq >= MHZ_TO_KHZ(5925) && freq <= MHZ_TO_KHZ(7125))
+ 		return IWINFO_BAND_6;
+-	else if (freq >= 58320 && freq <= 69120)
++	else if (freq >= MHZ_TO_KHZ(58320) && freq <= MHZ_TO_KHZ(69120))
+ 		return IWINFO_BAND_60;
+ 
+ 	return 0;
+@@ -918,11 +955,15 @@ static int __nl80211_hostapd_query(const char *ifname, ...)
+ 	if (!phy)
+ 		return 0;
+ 
+-	snprintf(buf, sizeof(buf), "/var/run/hostapd-%s.conf", phy);
++	snprintf(buf, sizeof(buf), "/var/run/hostapd-%s-%s.conf", phy, ifname);
+ 	fp = fopen(buf, "r");
+ 
+-	if (!fp)
+-		return 0;
++	if (!fp) {
++		snprintf(buf, sizeof(buf), "/var/run/hostapd-%s.conf", phy);
++		fp = fopen(buf, "r");
++		if (!fp)
++			return 0;
++	}
+ 
+ 	va_start(ap, ifname);
+ 
+@@ -1012,8 +1053,11 @@ static int nl80211_wpactl_connect(const char *ifname, struct sockaddr_un *local)
+ 		return sock;
+ 
+ 	remote.sun_family = AF_UNIX;
+-	remote_length = sizeof(remote.sun_family) +
+-		sprintf(remote.sun_path, "/var/run/wpa_supplicant/%s", ifname);
++	remote_length = sprintf(remote.sun_path, "/var/run/wpa_supplicant/%s", ifname);
++	if (access(remote.sun_path, F_OK) != 0) {
++		remote_length = sprintf(remote.sun_path, "/var/run/wpa_supplicant_s1g/%s", ifname);
++	}
++	remote_length += sizeof(remote.sun_family);
+ 
+ 	/* Set client socket file permissions so that bind() creates the client
+ 	* socket with these permissions and there is no need to try to change
+@@ -1423,15 +1467,16 @@ static int nl80211_get_bssid(const char *ifname, char *buf)
+ 
+ 	res = nl80211_phy2ifname(ifname);
+ 
+-	/* try to obtain mac address via NL80211_CMD_GET_INTERFACE */
+-	nl80211_request(res ? res : ifname, NL80211_CMD_GET_INTERFACE, 0,
+-	                nl80211_get_macaddr_cb, &sb);
++	/* try to find bssid from scan dump results (for AP, this fails
++	 * and it goes to NL80211_CMD_GET_INTERFACE)*/
++	nl80211_request(res ? res : ifname,
++					NL80211_CMD_GET_SCAN, NLM_F_DUMP,
++					nl80211_get_ssid_bssid_cb, &sb);
+ 
+-	/* failed, try to find bssid from scan dump results */
++	/* failed,  try to obtain mac address via NL80211_CMD_GET_INTERFACE */
+ 	if (sb.bssid[0] == 0)
+-		nl80211_request(res ? res : ifname,
+-		                NL80211_CMD_GET_SCAN, NLM_F_DUMP,
+-		                nl80211_get_ssid_bssid_cb, &sb);
++		nl80211_request(res ? res : ifname, NL80211_CMD_GET_INTERFACE, 0,
++						nl80211_get_macaddr_cb, &sb);
+ 
+ 	/* failed, try to find mac from hostapd info */
+ 	if ((sb.bssid[0] == 0) &&
+@@ -1466,16 +1511,21 @@ static int nl80211_get_frequency_scan_cb(struct nl_msg *msg, void *arg)
+ 	struct nlattr *binfo[NL80211_BSS_MAX + 1];
+ 
+ 	static const struct nla_policy bss_policy[NL80211_BSS_MAX + 1] = {
+-		[NL80211_BSS_FREQUENCY] = { .type = NLA_U32 },
+-		[NL80211_BSS_STATUS]    = { .type = NLA_U32 },
++		[NL80211_BSS_FREQUENCY]        = { .type = NLA_U32 },
++		[NL80211_BSS_STATUS]           = { .type = NLA_U32 },
++		[NL80211_BSS_FREQUENCY_OFFSET] = { .type = NLA_U32 },
+ 	};
+ 
+ 	if (attr[NL80211_ATTR_BSS] &&
+ 	    !nla_parse_nested(binfo, NL80211_BSS_MAX,
+ 	                      attr[NL80211_ATTR_BSS], bss_policy))
+ 	{
+-		if (binfo[NL80211_BSS_STATUS] && binfo[NL80211_BSS_FREQUENCY])
+-			*freq = nla_get_u32(binfo[NL80211_BSS_FREQUENCY]);
++		if (binfo[NL80211_BSS_STATUS] && binfo[NL80211_BSS_FREQUENCY]) {
++			*freq = MHZ_TO_KHZ(nla_get_u32(binfo[NL80211_BSS_FREQUENCY]));
++
++			if (binfo[NL80211_BSS_FREQUENCY_OFFSET])
++				*freq += nla_get_u32(binfo[NL80211_BSS_FREQUENCY_OFFSET]);
++		}
+ 	}
+ 
+ 	return NL_SKIP;
+@@ -1487,7 +1537,10 @@ static int nl80211_get_frequency_info_cb(struct nl_msg *msg, void *arg)
+ 	struct nlattr **tb = nl80211_parse(msg);
+ 
+ 	if (tb[NL80211_ATTR_WIPHY_FREQ])
+-		*freq = nla_get_u32(tb[NL80211_ATTR_WIPHY_FREQ]);
++		*freq = MHZ_TO_KHZ(nla_get_u32(tb[NL80211_ATTR_WIPHY_FREQ]));
++
++	if (tb[NL80211_ATTR_WIPHY_FREQ_OFFSET])
++		*freq += nla_get_u32(tb[NL80211_ATTR_WIPHY_FREQ_OFFSET]);
+ 
+ 	return NL_SKIP;
+ }
+@@ -1530,7 +1583,10 @@ static int nl80211_get_center_freq1_cb(struct nl_msg *msg, void *arg)
+ 	struct nlattr **tb = nl80211_parse(msg);
+ 
+ 	if (tb[NL80211_ATTR_CENTER_FREQ1])
+-		*freq = nla_get_u32(tb[NL80211_ATTR_CENTER_FREQ1]);
++		*freq = MHZ_TO_KHZ(nla_get_u32(tb[NL80211_ATTR_CENTER_FREQ1]));
++
++	if (tb[NL80211_ATTR_CENTER_FREQ1_OFFSET])
++		*freq += nla_get_u32(tb[NL80211_ATTR_CENTER_FREQ1_OFFSET]);
+ 
+ 	return NL_SKIP;
+ }
+@@ -1555,7 +1611,7 @@ static int nl80211_get_center_freq2_cb(struct nl_msg *msg, void *arg)
+ 	struct nlattr **tb = nl80211_parse(msg);
+ 
+ 	if (tb[NL80211_ATTR_CENTER_FREQ2])
+-		*freq = nla_get_u32(tb[NL80211_ATTR_CENTER_FREQ2]);
++		*freq = MHZ_TO_KHZ(nla_get_u32(tb[NL80211_ATTR_CENTER_FREQ2]));
+ 
+ 	return NL_SKIP;
+ }
+@@ -1607,6 +1663,52 @@ static int nl80211_get_center_chan2(const char *ifname, int *buf)
+ 	return -1;
+ }
+ 
++static int nl80211_chan_width_to_mhz(enum nl80211_chan_width width)
++{
++	switch (width) {
++		case NL80211_CHAN_WIDTH_1:       return 1;
++		case NL80211_CHAN_WIDTH_2:       return 2;
++		case NL80211_CHAN_WIDTH_4:       return 4;
++		case NL80211_CHAN_WIDTH_5:       return 5;
++		case NL80211_CHAN_WIDTH_8:       return 8;
++		case NL80211_CHAN_WIDTH_10:      return 10;
++		case NL80211_CHAN_WIDTH_16:      return 16;
++		case NL80211_CHAN_WIDTH_20:
++		case NL80211_CHAN_WIDTH_20_NOHT: return 20;
++		case NL80211_CHAN_WIDTH_40:      return 40;
++		case NL80211_CHAN_WIDTH_80:      return 80;
++		case NL80211_CHAN_WIDTH_160:     return 160;
++		case NL80211_CHAN_WIDTH_320:     return 320;
++		case NL80211_CHAN_WIDTH_80P80:   return 8080;
++	}
++	return 0;
++}
++
++static int nl80211_get_center_width_cb(struct nl_msg *msg, void *arg)
++{
++	int *buf = arg;
++
++	struct nlattr **tb = nl80211_parse(msg);
++
++	if ((tb[NL80211_ATTR_CHANNEL_WIDTH]))
++		*buf = nl80211_chan_width_to_mhz(nla_get_u32(tb[NL80211_ATTR_CHANNEL_WIDTH]));
++
++	return NL_SKIP;
++}
++
++static int nl80211_get_center_width(const char *ifname, int *buf)
++{
++	char *res;
++
++	res = nl80211_phy2ifname(ifname);
++	*buf = 0;
++
++	if (nl80211_request(res ? res : ifname, NL80211_CMD_GET_INTERFACE, 0,
++			nl80211_get_center_width_cb, buf))
++		return -1;
++	return 0;
++}
++
+ static int nl80211_get_txpower_cb(struct nl_msg *msg, void *arg)
+ {
+ 	int *buf = arg;
+@@ -1762,8 +1864,9 @@ static int nl80211_get_noise_cb(struct nl_msg *msg, void *arg)
+ 	struct nlattr *si[NL80211_SURVEY_INFO_MAX + 1];
+ 
+ 	static const struct nla_policy sp[NL80211_SURVEY_INFO_MAX + 1] = {
+-		[NL80211_SURVEY_INFO_FREQUENCY] = { .type = NLA_U32 },
+-		[NL80211_SURVEY_INFO_NOISE]     = { .type = NLA_U8  },
++		[NL80211_SURVEY_INFO_FREQUENCY]        = { .type = NLA_U32 },
++		[NL80211_SURVEY_INFO_NOISE]            = { .type = NLA_U8  },
++		[NL80211_SURVEY_INFO_FREQUENCY_OFFSET] = { .type = NLA_U8  },
+ 	};
+ 
+ 	if (!tb[NL80211_ATTR_SURVEY_INFO])
+@@ -1875,7 +1978,8 @@ static const struct {
+ 	{ "EAP-SUITE-B-192", 4, IWINFO_KMGMT_8021x },
+ 	{ "EAP-SUITE-B",     4, IWINFO_KMGMT_8021x },
+ 	{ "EAP-SHA384",      4, IWINFO_KMGMT_8021x },
+-	{ "EAP-SHA256",      0, IWINFO_KMGMT_8021x },
++	/* SHA256 counts as WPA3 as long as pmf is enabled; we check this below. */
++	{ "EAP-SHA256",      4, IWINFO_KMGMT_8021x },
+ 	{ "PSK-SHA256",      0, IWINFO_KMGMT_PSK },
+ 	{ "NONE",            0, IWINFO_KMGMT_NONE },
+ 	{ "None",            0, IWINFO_KMGMT_NONE },
+@@ -1886,7 +1990,7 @@ static const struct {
+ };
+ 
+ static void parse_wpa_suites(const char *str, int defversion,
+-                             uint8_t *versions, uint8_t *suites)
++                             uint8_t *versions, uint8_t *suites, int pmf)
+ {
+ 	size_t l;
+ 	int i, version;
+@@ -1921,6 +2025,35 @@ static void parse_wpa_suites(const char *str, int defversion,
+ 
+ 		p = q + strspn(q, sep);
+ 	}
++
++	/* Handle ieee80211w/pmf (management frame protection).
++	 *
++	 * Strictly:
++	 *  ieee80211w=2 && wpa_key_mgmt=WPA-EAP-SHA256
++	 *    => WPA3-Enterprise
++	 *  ieee80211w=1 && wpa_key_mgmt=WPA-EAP WPA-EAP-SHA256
++	 *    => WPA3-Enterprise transition
++	 *
++	 * Here we just try to aggressively downgrade (i.e. if no pmf,
++	 * not WPA3-Enterprise, and if not required then WPA2/WPA3).
++	 * This _will_ allow some invalid configurations through
++	 * and count certain undefined configurations as WPA2/WPA3
++	 * (e.g. WPA-EAP-SHA256 only and ieee80211=1).
++	 */
++	if ((*suites & IWINFO_KMGMT_8021x) && (*versions & 4))
++		switch(pmf)
++		{
++		case 0: /* if disabled, it's not WPA3 */
++			*versions &= ~4;
++			*versions |= defversion;
++			break;
++		case 1: /* if not required, not only WPA3 */
++			*versions |= defversion;
++			break;
++		case 2: /* pmf required */
++		default: /* if no pmf info - e.g. from scan */
++			break;
++		}
+ }
+ 
+ static const struct {
+@@ -1975,6 +2108,7 @@ static int nl80211_get_encryption(const char *ifname, char *buf)
+ 	uint8_t wpa_version = 0;
+ 	char wpa[2], wpa_key_mgmt[64], wpa_pairwise[16], wpa_groupwise[16];
+ 	char auth_algs[2], wep_key0[27], wep_key1[27], wep_key2[27], wep_key3[27];
++	char ieee80211w[2], pmf[2];
+ 	char mode[16];
+ 
+ 	struct iwinfo_crypto_entry *c = (struct iwinfo_crypto_entry *)buf;
+@@ -1984,6 +2118,7 @@ static int nl80211_get_encryption(const char *ifname, char *buf)
+ 			"pairwise_cipher", wpa_pairwise,  sizeof(wpa_pairwise),
+ 			"group_cipher",    wpa_groupwise, sizeof(wpa_groupwise),
+ 			"key_mgmt",        wpa_key_mgmt,  sizeof(wpa_key_mgmt),
++			"pmf",             pmf,           sizeof(pmf),
+ 			"mode",            mode,          sizeof(mode)))
+ 	{
+ 		/* WEP or Open */
+@@ -2032,7 +2167,7 @@ static int nl80211_get_encryption(const char *ifname, char *buf)
+ 				wpa_version = 1;
+ 			}
+ 
+-			parse_wpa_suites(p, wpa_version, &c->wpa_version, &c->auth_suites);
++			parse_wpa_suites(p, wpa_version, &c->wpa_version, &c->auth_suites, atoi(pmf));
+ 
+ 			c->enabled = !!(c->wpa_version && c->auth_suites);
+ 		}
+@@ -2045,6 +2180,7 @@ static int nl80211_get_encryption(const char *ifname, char *buf)
+ 				"wpa",          wpa,          sizeof(wpa),
+ 				"wpa_key_mgmt", wpa_key_mgmt, sizeof(wpa_key_mgmt),
+ 				"wpa_pairwise", wpa_pairwise, sizeof(wpa_pairwise),
++				"ieee80211w",   ieee80211w,   sizeof(ieee80211w),
+ 				"auth_algs",    auth_algs,    sizeof(auth_algs),
+ 				"wep_key0",     wep_key0,     sizeof(wep_key0),
+ 				"wep_key1",     wep_key1,     sizeof(wep_key1),
+@@ -2063,7 +2199,7 @@ static int nl80211_get_encryption(const char *ifname, char *buf)
+ 				if (!strncmp(p, "FT-", 3))
+ 					p += 3;
+ 
+-				parse_wpa_suites(p, atoi(wpa), &c->wpa_version, &c->auth_suites);
++				parse_wpa_suites(p, atoi(wpa), &c->wpa_version, &c->auth_suites, atoi(ieee80211w));
+ 			}
+ 
+ 			c->enabled = c->wpa_version ? 1 : 0;
+@@ -2151,7 +2287,15 @@ static void nl80211_parse_rateinfo(struct nlattr **ri,
+ 	else if (ri[NL80211_RATE_INFO_BITRATE])
+ 		re->rate = nla_get_u16(ri[NL80211_RATE_INFO_BITRATE]) * 100;
+ 
+-	if (ri[NL80211_RATE_INFO_EHT_MCS])
++	if (ri[NL80211_RATE_INFO_S1G_MCS])
++	{
++		re->is_s1g = 1;
++		re->mcs = nla_get_u8(ri[NL80211_RATE_INFO_S1G_MCS]);
++
++		if (ri[NL80211_RATE_INFO_S1G_NSS])
++			re->nss = nla_get_u8(ri[NL80211_RATE_INFO_S1G_NSS]);
++	}
++	else if (ri[NL80211_RATE_INFO_EHT_MCS])
+ 	{
+ 		re->is_eht = 1;
+ 		re->mcs = nla_get_u8(ri[NL80211_RATE_INFO_EHT_MCS]);
+@@ -2200,6 +2344,16 @@ static void nl80211_parse_rateinfo(struct nlattr **ri,
+ 		re->mhz = 160;
+ 	else if (ri[NL80211_RATE_INFO_320_MHZ_WIDTH])
+ 		re->mhz_hi = 320 / 256, re->mhz = 320 % 256;
++	else if (ri[NL80211_RATE_INFO_1_MHZ_WIDTH])
++		re->mhz = 1;
++	else if (ri[NL80211_RATE_INFO_2_MHZ_WIDTH])
++		re->mhz = 2;
++	else if (ri[NL80211_RATE_INFO_4_MHZ_WIDTH])
++		re->mhz = 4;
++	else if (ri[NL80211_RATE_INFO_8_MHZ_WIDTH])
++		re->mhz = 8;
++	else if (ri[NL80211_RATE_INFO_16_MHZ_WIDTH])
++		re->mhz = 16;
+ 	else
+ 		re->mhz = 20;
+ 
+@@ -2225,6 +2379,7 @@ static int nl80211_get_survey_cb(struct nl_msg *msg, void *arg)
+ 		[NL80211_SURVEY_INFO_TIME_EXT_BUSY] = { .type = NLA_U64   },
+ 		[NL80211_SURVEY_INFO_TIME_RX] = { .type = NLA_U64   },
+ 		[NL80211_SURVEY_INFO_TIME_TX] = { .type = NLA_U64   },
++		[NL80211_SURVEY_INFO_FREQUENCY_OFFSET] = { .type = NLA_U32 },
+ 	};
+ 
+ 	rc = nla_parse_nested(sinfo, NL80211_SURVEY_INFO_MAX,
+@@ -2258,6 +2413,9 @@ static int nl80211_get_survey_cb(struct nl_msg *msg, void *arg)
+ 	if (sinfo[NL80211_SURVEY_INFO_TIME_TX])
+ 		e->txtime = nla_get_u64(sinfo[NL80211_SURVEY_INFO_TIME_TX]);
+ 
++	if (sinfo[NL80211_SURVEY_INFO_FREQUENCY_OFFSET])
++		e->offset = nla_get_u32(sinfo[NL80211_SURVEY_INFO_FREQUENCY_OFFSET]);
++
+ 	arr->count++;
+ 	return NL_SKIP;
+ }
+@@ -2530,7 +2688,7 @@ static int nl80211_get_assoclist(const char *ifname, char *buf, int *len)
+ static int nl80211_get_txpwrlist_cb(struct nl_msg *msg, void *arg)
+ {
+ 	int *dbm_max = arg;
+-	int ch_cur, ch_cmp, bands_remain, freqs_remain;
++	int ch_cur, ch_cmp, bands_remain, freqs_remain, freq_khz;
+ 
+ 	struct nlattr **attr = nl80211_parse(msg);
+ 	struct nlattr *bands[NL80211_BAND_ATTR_MAX + 1];
+@@ -2544,6 +2702,7 @@ static int nl80211_get_txpwrlist_cb(struct nl_msg *msg, void *arg)
+ 		[NL80211_FREQUENCY_ATTR_NO_IBSS]      = { .type = NLA_FLAG },
+ 		[NL80211_FREQUENCY_ATTR_RADAR]        = { .type = NLA_FLAG },
+ 		[NL80211_FREQUENCY_ATTR_MAX_TX_POWER] = { .type = NLA_U32  },
++		[NL80211_FREQUENCY_ATTR_OFFSET]       = { .type = NLA_U32  },
+ 	};
+ 
+ 	ch_cur = *dbm_max; /* value int* is initialized with channel by caller */
+@@ -2559,8 +2718,12 @@ static int nl80211_get_txpwrlist_cb(struct nl_msg *msg, void *arg)
+ 			nla_parse(freqs, NL80211_FREQUENCY_ATTR_MAX,
+ 			          nla_data(freq), nla_len(freq), freq_policy);
+ 
+-			ch_cmp = nl80211_freq2channel(nla_get_u32(
+-				freqs[NL80211_FREQUENCY_ATTR_FREQ]));
++			freq_khz = MHZ_TO_KHZ(nla_get_u32(freqs[NL80211_FREQUENCY_ATTR_FREQ]));
++
++			if (freqs[NL80211_FREQUENCY_ATTR_OFFSET])
++				freq_khz += nla_get_u32(freqs[NL80211_FREQUENCY_ATTR_OFFSET]);
++
++			ch_cmp = nl80211_freq2channel(freq_khz);
+ 
+ 			if ((!ch_cur || (ch_cmp == ch_cur)) &&
+ 			    freqs[NL80211_FREQUENCY_ATTR_MAX_TX_POWER])
+@@ -2647,7 +2810,7 @@ static void nl80211_get_scancrypto(char *spec, struct iwinfo_crypto_entry *c)
+ 
+ 		c->enabled = 1;
+ 
+-		parse_wpa_suites(suites, wpa_version, &c->wpa_version, &c->auth_suites);
++		parse_wpa_suites(suites, wpa_version, &c->wpa_version, &c->auth_suites, -1);
+ 		parse_wpa_ciphers(suites, &c->pair_ciphers);
+ 	}
+ }
+@@ -2773,6 +2936,16 @@ static void nl80211_get_scanlist_ie(struct nlattr **bss,
+ 		case 255: /* Extension Tag*/
+ 			nl80211_get_scanlist_extension(ie[1], ie + 2, e);
+ 			break;
++		case 244: /* RSNXE */
++			iwinfo_parse_rsnxe(&e->crypto, ie + 2, ie[1]);
++			break;
++		case 232: /* S1G operation */
++			if (ie[1] == 6) {
++				e->s1g_chan_info.chan_width = ((ie[2] & 0x1e) >> 1) + 1;
++				e->s1g_chan_info.primary_chan = ie[4];
++				e->s1g_chan_info.center_chan = ie[5];
++			}
++			break;
+ 		}
+ 
+ 		ielen -= ie[1] + 2;
+@@ -2801,6 +2974,7 @@ static int nl80211_get_scanlist_cb(struct nl_msg *msg, void *arg)
+ 		[NL80211_BSS_STATUS]               = { .type = NLA_U32 },
+ 		[NL80211_BSS_SEEN_MS_AGO]          = { .type = NLA_U32 },
+ 		[NL80211_BSS_BEACON_IES]           = { 0 },
++		[NL80211_BSS_FREQUENCY_OFFSET]     = { .type = NLA_U32 },
+ 	};
+ 
+ 	if (!tb[NL80211_ATTR_BSS] ||
+@@ -2837,8 +3011,9 @@ static int nl80211_get_scanlist_cb(struct nl_msg *msg, void *arg)
+ 	if (bss[NL80211_BSS_FREQUENCY])
+ 	{
+ 		sl->e->mhz = nla_get_u32(bss[NL80211_BSS_FREQUENCY]);
+-		sl->e->band = nl80211_freq2band(sl->e->mhz);
+-		sl->e->channel = nl80211_freq2channel(sl->e->mhz);
++		sl->e->offset = bss[NL80211_BSS_FREQUENCY_OFFSET] ? nla_get_u32(bss[NL80211_BSS_FREQUENCY_OFFSET]) : 0;
++		sl->e->band = nl80211_freq2band(MHZ_TO_KHZ(sl->e->mhz) + sl->e->offset);
++		sl->e->channel = nl80211_freq2channel(MHZ_TO_KHZ(sl->e->mhz) + sl->e->offset);
+ 	}
+ 
+ 	if (bss[NL80211_BSS_INFORMATION_ELEMENTS])
+@@ -2872,14 +3047,41 @@ static int nl80211_get_scanlist_cb(struct nl_msg *msg, void *arg)
+ 	return NL_SKIP;
+ }
+ 
+-static int nl80211_get_scanlist_nl(const char *ifname, char *buf, int *len)
++static int nl80211_trigger_scan_request(const char *ifname, bool active)
++{
++	struct nl80211_msg_conveyor *cv;
++	struct nlattr *ssids;
++
++	if (!active)
++		return nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL);
++
++	cv = nl80211_msg(ifname, NL80211_CMD_TRIGGER_SCAN, 0);
++	if (!cv)
++		return -ENOMEM;
++
++	ssids = nla_nest_start(cv->msg, NL80211_ATTR_SCAN_SSIDS);
++	if (!ssids)
++		goto out;
++
++	if (nla_put(cv->msg, 1, 0, "") < 0)
++		goto out;
++
++	nla_nest_end(cv->msg, ssids);
++	return nl80211_send(cv, NULL, NULL);
++
++out:
++	nl80211_free(cv);
++	return -ENOBUFS;
++}
++
++static int nl80211_get_scanlist_nl(const char *ifname, char *buf, int *len, bool active)
+ {
+ 	struct nl80211_scanlist sl = {
+ 		.e = (struct iwinfo_scanlist_entry *)buf,
+ 		.max = IWINFO_BUFSIZE / sizeof(struct iwinfo_scanlist_entry),
+ 	};
+ 
+-	if (nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL))
++	if (nl80211_trigger_scan_request(ifname, active))
+ 		goto out;
+ 
+ 	if (nl80211_wait("nl80211", "scan",
+@@ -3067,8 +3269,10 @@ static int nl80211_get_scanlist_wpactl(const char *ifname, char *buf, int *len)
+ 
+ 			/* Channel */
+ 			e->mhz = atoi(freq);
+-			e->band = nl80211_freq2band(e->mhz);
+-			e->channel = nl80211_freq2channel(e->mhz);
++			/* TODO: There is currently no offset reported by wpa_cli */
++			e->offset = 0;
++			e->band = nl80211_freq2band(MHZ_TO_KHZ(e->mhz));
++			e->channel = nl80211_freq2channel(MHZ_TO_KHZ(e->mhz));
+ 
+ 			/* Signal */
+ 			rssi = atoi(signal);
+@@ -3112,10 +3316,11 @@ static int nl80211_get_scanlist_wpactl(const char *ifname, char *buf, int *len)
+ 	return (count >= 0) ? 0 : -1;
+ }
+ 
+-static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
++static int nl80211_get_scanlist(const char *ifname, char *buf, int *len, enum scanmode scanmode)
+ {
+ 	char *res;
+ 	int rv, mode;
++	bool active;
+ 
+ 	*len = 0;
+ 
+@@ -3125,20 +3330,22 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 		/* Reuse existing interface */
+ 		if ((res = nl80211_phy2ifname(ifname)) != NULL)
+ 		{
+-			return nl80211_get_scanlist(res, buf, len);
++			return nl80211_get_scanlist(res, buf, len, scanmode);
+ 		}
+ 
+ 		/* Need to spawn a temporary iface for scanning */
+ 		else if ((res = nl80211_ifadd(ifname)) != NULL)
+ 		{
+-			rv = nl80211_get_scanlist(res, buf, len);
++			rv = nl80211_get_scanlist(res, buf, len, scanmode);
+ 			nl80211_ifdel(res);
+ 			return rv;
+ 		}
+ 	}
+ 
++	active = scanmode == SCANMODE_ACTIVE;
++
+ 	/* WPA supplicant */
+-	if (!nl80211_get_scanlist_wpactl(ifname, buf, len))
++	if (scanmode == SCANMODE_DEFAULT && !nl80211_get_scanlist_wpactl(ifname, buf, len))
+ 	{
+ 		return 0;
+ 	}
+@@ -3151,7 +3358,7 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 	          mode == IWINFO_OPMODE_MONITOR) &&
+ 	         iwinfo_ifup(ifname))
+ 	{
+-		return nl80211_get_scanlist_nl(ifname, buf, len);
++		return nl80211_get_scanlist_nl(ifname, buf, len, active);
+ 	}
+ 
+ 	/* AP scan */
+@@ -3163,7 +3370,7 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 			if (!iwinfo_ifup(ifname))
+ 				return -1;
+ 
+-			rv = nl80211_get_scanlist_nl(ifname, buf, len);
++			rv = nl80211_get_scanlist_nl(ifname, buf, len, active);
+ 			iwinfo_ifdown(ifname);
+ 			return rv;
+ 		}
+@@ -3180,7 +3387,7 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 			 * additional interface and there's no need to tear down the ap */
+ 			if (iwinfo_ifup(res))
+ 			{
+-				rv = nl80211_get_scanlist_nl(res, buf, len);
++				rv = nl80211_get_scanlist_nl(res, buf, len, active);
+ 				iwinfo_ifdown(res);
+ 			}
+ 
+@@ -3188,7 +3395,7 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 			 * during scan */
+ 			else if (iwinfo_ifdown(ifname) && iwinfo_ifup(res))
+ 			{
+-				rv = nl80211_get_scanlist_nl(res, buf, len);
++				rv = nl80211_get_scanlist_nl(res, buf, len, active);
+ 				iwinfo_ifdown(res);
+ 				iwinfo_ifup(ifname);
+ 				nl80211_hostapd_hup(ifname);
+@@ -3204,6 +3411,11 @@ static int nl80211_get_scanlist(const char *ifname, char *buf, int *len)
+ 	return -1;
+ }
+ 
++static int nl80211_get_scanlist_default(const char *ifname, char *buf, int *len)
++{
++	return nl80211_get_scanlist(ifname, buf, len, false);
++}
++
+ static int nl80211_get_freqlist_cb(struct nl_msg *msg, void *arg)
+ {
+ 	int bands_remain, freqs_remain;
+@@ -3237,7 +3449,10 @@ static int nl80211_get_freqlist_cb(struct nl_msg *msg, void *arg)
+ 
+ 					e->band = nl80211_get_band(band->nla_type);
+ 					e->mhz = nla_get_u32(freqs[NL80211_FREQUENCY_ATTR_FREQ]);
+-					e->channel = nl80211_freq2channel(e->mhz);
++					e->offset = freqs[NL80211_FREQUENCY_ATTR_OFFSET]
++						    ? nla_get_u32(freqs[NL80211_FREQUENCY_ATTR_OFFSET])
++						    : 0;
++					e->channel = nl80211_freq2channel(MHZ_TO_KHZ(e->mhz) + e->offset);
+ 
+ 					if (freqs[NL80211_FREQUENCY_ATTR_NO_HT40_MINUS])
+ 						e->flags |= IWINFO_FREQ_NO_HT40MINUS;
+@@ -3258,6 +3473,14 @@ static int nl80211_get_freqlist_cb(struct nl_msg *msg, void *arg)
+ 						e->flags |= IWINFO_FREQ_NO_IR;
+ 					if (freqs[NL80211_FREQUENCY_ATTR_INDOOR_ONLY])
+ 						e->flags |= IWINFO_FREQ_INDOOR_ONLY;
++					if (freqs[NL80211_FREQUENCY_ATTR_NO_4MHZ])
++						e->flags |= IWINFO_FREQ_NO_4MHZ;
++					if (freqs[NL80211_FREQUENCY_ATTR_NO_8MHZ])
++						e->flags |= IWINFO_FREQ_NO_8MHZ;
++					if (freqs[NL80211_FREQUENCY_ATTR_NO_16MHZ])
++						e->flags |= IWINFO_FREQ_NO_16MHZ;
++					if (freqs[NL80211_FREQUENCY_ATTR_S1G_NO_PRIMARY])
++						e->flags |= IWINFO_FREQ_S1G_NO_PRIMARY;
+ 
+ 					/* keep backwards compatibility */
+ 					e->restricted = (e->flags & IWINFO_FREQ_NO_IR) ? 1 : 0;
+@@ -3326,12 +3549,20 @@ static int nl80211_get_countrylist(const char *ifname, char *buf, int *len)
+ 	struct iwinfo_country_entry *e = (struct iwinfo_country_entry *)buf;
+ 	const struct iwinfo_iso3166_label *l;
+ 
+-	for (l = IWINFO_ISO3166_NAMES, count = 0; l->iso3166; l++, e++, count++)
++	for (l = IWINFO_ISO3166_NAMES, count = 0; l->iso3166; l++)
+ 	{
++		if (l->iso3166 == 0x4555) {
++			/* Skip EU, as this is not a real country, not in wireless-regdb,
++			 * and was added to for dot11ah_get_countrylist.
++			 */
++			continue;
++		}
++
+ 		e->iso3166 = l->iso3166;
+ 		e->ccode[0] = (l->iso3166 / 256);
+ 		e->ccode[1] = (l->iso3166 % 256);
+ 		e->ccode[2] = 0;
++		++e; ++count;
+ 	}
+ 
+ 	*len = (count * sizeof(struct iwinfo_country_entry));
+@@ -3398,6 +3629,12 @@ static void nl80211_eval_modelist(struct nl80211_modes *m)
+ 			m->ht |= IWINFO_HTMODE_EHT320;
+ 	}
+ 
++	if (m->bands & IWINFO_BAND_900)
++	{
++		m->hw |= IWINFO_80211_AH;
++		m->ht |= IWINFO_HTMODE_NOHT;
++	}
++
+ 	if (m->bands & IWINFO_BAND_24)
+ 	{
+ 		m->hw |= IWINFO_80211_B;
+@@ -3622,6 +3859,11 @@ static int nl80211_get_htmode(const char *ifname, int *buf)
+ 	case NL80211_CHAN_WIDTH_320:
+ 		*buf = IWINFO_HTMODE_EHT320;
+ 		break;
++	case NL80211_CHAN_WIDTH_1:
++	case NL80211_CHAN_WIDTH_2:
++	case NL80211_CHAN_WIDTH_4:
++	case NL80211_CHAN_WIDTH_8:
++	case NL80211_CHAN_WIDTH_16:
+ 	case NL80211_CHAN_WIDTH_5:
+ 	case NL80211_CHAN_WIDTH_10:
+ 	case NL80211_CHAN_WIDTH_20_NOHT:
+@@ -3824,7 +4066,7 @@ static int nl80211_get_frequency_offset(const char *ifname, int *buf)
+ 	if (!(hw = nl80211_get_hardware_entry(ifname)))
+ 		return -1;
+ 
+-	*buf = hw->frequency_offset;
++	*buf = MHZ_TO_KHZ(hw->frequency_offset);
+ 	return 0;
+ }
+ 
+@@ -3869,6 +4111,7 @@ const struct iwinfo_ops nl80211_ops = {
+ 	.channel          = nl80211_get_channel,
+ 	.center_chan1     = nl80211_get_center_chan1,
+ 	.center_chan2     = nl80211_get_center_chan2,
++	.center_width     = nl80211_get_center_width,
+ 	.frequency        = nl80211_get_frequency,
+ 	.frequency_offset = nl80211_get_frequency_offset,
+ 	.txpower          = nl80211_get_txpower,
+@@ -3892,7 +4135,7 @@ const struct iwinfo_ops nl80211_ops = {
+ 	.phyname          = nl80211_get_phyname,
+ 	.assoclist        = nl80211_get_assoclist,
+ 	.txpwrlist        = nl80211_get_txpwrlist,
+-	.scanlist         = nl80211_get_scanlist,
++	.scanlist         = nl80211_get_scanlist_default,
+ 	.freqlist         = nl80211_get_freqlist,
+ 	.countrylist      = nl80211_get_countrylist,
+ 	.survey           = nl80211_get_survey,
+@@ -3900,3 +4143,748 @@ const struct iwinfo_ops nl80211_ops = {
+ 	.phy_path         = nl80211_phy_path,
+ 	.close            = nl80211_close
+ };
++
++
++/*
++ * Morse Micro Shim Layer
++ *
++ */
++
++#include "dot11ah_channel.h"
++
++country_channel_map_t *g_map = NULL;
++
++static inline void _sanitise_rate_entry(struct iwinfo_rate_entry *re){
++	if(re == NULL)
++		return;
++	re->rate = s1g_rate(re->rate, re->mhz);
++	re->mhz /= 20;
++	re->is_vht = 0;
++	re->is_ht = 1;
++}
++
++// Hack to make 0dBm a valid rssi is to report -1 dBm
++static inline int8_t _sanitise_signal_entry(int8_t *rssi){
++	*rssi = ( (*rssi) == 0 ) ? -1 : (*rssi);
++	return *rssi;
++}
++
++/*
++ * These fill_signal handlers need to be modified for s1g as they work per station.
++ *  And it's more correct to handle the per station values in the per station handler
++ */
++
++static uint8_t nl80211_get_bandwidth(struct nlattr **ri, uint32_t size){
++	if ((NL80211_RATE_INFO_5_MHZ_WIDTH < size)
++		 && (ri[NL80211_RATE_INFO_5_MHZ_WIDTH]))
++		return 5;
++	else if ((NL80211_RATE_INFO_5_MHZ_WIDTH < size)
++		 && (ri[NL80211_RATE_INFO_10_MHZ_WIDTH]))
++		return 10;
++	else if ((NL80211_RATE_INFO_5_MHZ_WIDTH < size)
++		 && (ri[NL80211_RATE_INFO_40_MHZ_WIDTH]))
++		return 40;
++	else if ((NL80211_RATE_INFO_5_MHZ_WIDTH < size)
++		 && (ri[NL80211_RATE_INFO_80_MHZ_WIDTH]))
++		return 80;
++	else if ((NL80211_RATE_INFO_5_MHZ_WIDTH < size)
++		 && (ri[NL80211_RATE_INFO_80P80_MHZ_WIDTH] ||
++	         ri[NL80211_RATE_INFO_160_MHZ_WIDTH]))
++		return 160;
++	else
++		return 20;
++}
++
++static int dot11ah_fill_signal_cb(struct nl_msg *msg, void *arg)
++{
++	int8_t dbm;
++	int16_t mbit;
++	struct nl80211_rssi_rate *rr = arg;
++	struct nlattr **attr = nl80211_parse(msg);
++	struct nlattr *sinfo[NL80211_STA_INFO_MAX + 1];
++	struct nlattr *rinfo[NL80211_RATE_INFO_MAX + 1];
++
++	static struct nla_policy stats_policy[NL80211_STA_INFO_MAX + 1] = {
++		[NL80211_STA_INFO_INACTIVE_TIME] = { .type = NLA_U32    },
++		[NL80211_STA_INFO_RX_BYTES]      = { .type = NLA_U32    },
++		[NL80211_STA_INFO_TX_BYTES]      = { .type = NLA_U32    },
++		[NL80211_STA_INFO_RX_PACKETS]    = { .type = NLA_U32    },
++		[NL80211_STA_INFO_TX_PACKETS]    = { .type = NLA_U32    },
++		[NL80211_STA_INFO_SIGNAL]        = { .type = NLA_U8     },
++		[NL80211_STA_INFO_TX_BITRATE]    = { .type = NLA_NESTED },
++		[NL80211_STA_INFO_LLID]          = { .type = NLA_U16    },
++		[NL80211_STA_INFO_PLID]          = { .type = NLA_U16    },
++		[NL80211_STA_INFO_PLINK_STATE]   = { .type = NLA_U8     },
++	};
++
++	static struct nla_policy rate_policy[NL80211_RATE_INFO_MAX + 1] = {
++		[NL80211_RATE_INFO_BITRATE]      = { .type = NLA_U16  },
++		[NL80211_RATE_INFO_MCS]          = { .type = NLA_U8   },
++		[NL80211_RATE_INFO_40_MHZ_WIDTH] = { .type = NLA_FLAG },
++		[NL80211_RATE_INFO_SHORT_GI]     = { .type = NLA_FLAG },
++	};
++
++	if (attr[NL80211_ATTR_STA_INFO])
++	{
++		if (!nla_parse_nested(sinfo, NL80211_STA_INFO_MAX,
++		                      attr[NL80211_ATTR_STA_INFO], stats_policy))
++		{
++			if (sinfo[NL80211_STA_INFO_SIGNAL])
++			{
++				dbm = nla_get_u8(sinfo[NL80211_STA_INFO_SIGNAL]);
++				rr->rssi = (rr->rssi * rr->rssi_samples + dbm) / (rr->rssi_samples + 1);
++				rr->rssi_samples++;
++			}
++
++			if (sinfo[NL80211_STA_INFO_TX_BITRATE])
++			{
++				if (!nla_parse_nested(rinfo, NL80211_RATE_INFO_MAX,
++				                      sinfo[NL80211_STA_INFO_TX_BITRATE],
++				                      rate_policy))
++				{
++					if (rinfo[NL80211_RATE_INFO_BITRATE])
++					{
++						uint8_t mhz = nl80211_get_bandwidth(rinfo, NL80211_RATE_INFO_MAX);
++						mbit = nla_get_u16(rinfo[NL80211_RATE_INFO_BITRATE]);
++						mbit = s1g_rate(mbit, mhz);
++						rr->rate = (rr->rate * rr->rate_samples + mbit) / (rr->rate_samples + 1);
++						rr->rate_samples++;
++					}
++				}
++			}
++		}
++	}
++
++	return NL_SKIP;
++}
++
++static void dot11ah_fill_signal(const char *ifname, struct nl80211_rssi_rate *r)
++{
++	DIR *d;
++	struct dirent *de;
++
++	memset(r, 0, sizeof(*r));
++
++	if ((d = opendir("/sys/class/net")) != NULL)
++	{
++		while ((de = readdir(d)) != NULL)
++		{
++			if (!strncmp(de->d_name, ifname, strlen(ifname)) &&
++			    (!de->d_name[strlen(ifname)] ||
++			     !strncmp(&de->d_name[strlen(ifname)], ".sta", 4)))
++			{
++				nl80211_request(de->d_name, NL80211_CMD_GET_STATION,
++				                NLM_F_DUMP, dot11ah_fill_signal_cb, r);
++			}
++		}
++
++		closedir(d);
++	}
++}
++
++static int dot11ah_probe(const char *ifname)
++{
++	char path[PATH_MAX];
++	char target[PATH_MAX];
++	int len;
++	const char *phy = nl80211_ifname2phy(ifname);
++
++	if (!phy)
++		return 0;
++
++	snprintf(path, sizeof(path), "/sys/class/ieee80211/%s/device/driver", phy);
++	len = readlink(path, target, sizeof(target) - 1);
++	if (len <= 0)
++		return 0;
++	target[len] = '\0';
++
++	if (strstr(target, "/morse_") == NULL)
++		return 0;
++
++	g_map = set_s1g_channel_map();
++	return 1;
++}
++
++static int dot11ah_get_hardware_name(const char *ifname, char *buf)
++{
++	const struct iwinfo_hardware_entry *hw;
++
++	if (!(hw = nl80211_get_hardware_entry(ifname)))
++		sprintf(buf, "Generic Morse Micro");
++	else
++		sprintf(buf, "%s %s", hw->vendor_name, hw->device_name);
++
++	return 0;
++}
++
++static int dot11ah_get_center_chan2(const char *ifname, int *buf)
++{
++    if(nl80211_get_center_chan2(ifname, buf) < 0)
++        return -1;
++
++    channel_to_halow_freq_t *ch_entry = get_s1g(g_map, *buf);
++    if(ch_entry == NULL)
++        return -1;
++
++    *buf = ch_entry->halow_channel;
++
++    return 0;
++}
++
++static int dot11ah_get_center_chan1(const char *ifname, int *buf)
++{
++    if(nl80211_get_center_chan1(ifname, buf) < 0)
++        return -1;
++
++    channel_to_halow_freq_t *ch_entry = get_s1g(g_map, *buf);
++    if(ch_entry == NULL)
++        return -1;
++
++    *buf = ch_entry->halow_channel;
++
++    return 0;
++}
++
++static int dot11ah_get_channel(const char *ifname, int *buf)
++{
++	if(dot11ah_get_center_chan1(ifname, buf) == 0)
++		return 0;
++
++	if(nl80211_get_channel(ifname, buf) < 0)
++		return -1;
++
++	channel_to_halow_freq_t *ch_entry = get_s1g(g_map, *buf);
++	if(ch_entry == NULL)
++		return -1;
++
++	*buf = ch_entry->halow_channel;
++
++	return 0;
++}
++
++static int dot11ah_get_center_width(const char *ifname, int *buf)
++{
++	int chan;
++
++	dot11ah_get_channel(ifname, &chan);
++	if(!g_map || !chan)
++		return 0;
++
++	*buf = (1 << s1g_chan2bw(g_map, chan));
++	return 0;
++}
++
++static int dot11ah_get_frequency(const char *ifname, int *buf)
++{
++	*buf = 0;
++
++	if (dot11ah_get_center_chan1(ifname, buf) < 0)
++		if (dot11ah_get_channel(ifname, buf) < 0)
++			return -1;
++
++	*buf = (int) (get_freq(g_map, *buf)*1000);
++
++	return (*buf == 0) ? -1 : 0;
++}
++
++static int dot11ah_get_bitrate(const char *ifname, int *buf)
++{
++    struct nl80211_rssi_rate rr;
++
++	dot11ah_fill_signal(ifname, &rr);
++
++	if (rr.rate_samples)
++	{
++		*buf = (rr.rate * 100);
++		return 0;
++	}
++
++	return -1;
++}
++
++static int dot11ah_get_signal(const char *ifname, int *buf)
++{
++	struct nl80211_rssi_rate rr;
++
++	nl80211_fill_signal(ifname, &rr);
++
++	if (rr.rssi_samples)
++	{
++		*buf = _sanitise_signal_entry(&rr.rssi);
++		return 0;
++	}
++
++	return -1;
++}
++
++static int dot11ah_get_quality(const char *ifname, int *buf)
++{
++	int signal;
++
++	if (!dot11ah_get_signal(ifname, &signal))
++	{
++		/* A positive signal level is usually just a quality
++		 * value, pass through as-is */
++		if (signal >= 0)
++		{
++			*buf = signal;
++		}
++
++		/* The cfg80211 wext compat layer assumes a signal range
++		 * of -110 dBm to -40 dBm, the quality value is derived
++		 * by adding 110 to the signal level */
++		else
++		{
++			if (signal < -110)
++				signal = -110;
++			else if (signal > -40)
++				signal = -40;
++
++			*buf = (signal + 110);
++		}
++
++		return 0;
++	}
++
++	return -1;
++}
++
++static int dot11ah_get_hwmodelist(const char *ifname, int *buf)
++{
++	*buf = IWINFO_80211_AH;
++	return 0;
++}
++
++static int dot11ah_get_htmodelist(const char *ifname, int *buf)
++{
++	*buf = IWINFO_HTMODE_NOHT;
++	return 0;
++}
++
++static int dot11ah_get_htmode(const char *ifname, int *buf)
++{
++	int chan;
++	dot11ah_get_channel(ifname, &chan);
++	if(!g_map || !chan)
++		return 0;
++	*buf = s1g_chan2bw(g_map, chan);
++	return 0;
++}
++
++static int dot11ah_get_country(const char *ifname, char *buf)
++{
++	s1g_get_country(buf);
++	return 0;
++}
++
++static int dot11ah_get_noise(const char *ifname, int *buf)
++{
++	if (!morse_cli_stats_query(ifname, "Noise (dBm)", buf)) {
++		return -1;
++	}
++
++	return 0;
++}
++
++static int dot11ah_get_assoclist(const char *ifname, char *buf, int *len)
++{
++	struct iwinfo_assoclist_entry *ae;
++	int noise = 0;
++
++	if (nl80211_get_assoclist(ifname, buf, len) < 0)
++		return -1;
++
++	dot11ah_get_noise(ifname, &noise);
++
++	for (char *p = buf; p < (buf + *len); p += sizeof(struct iwinfo_assoclist_entry))
++	{
++		ae = (struct iwinfo_assoclist_entry *) p;
++		ae->noise = noise;
++		_sanitise_signal_entry(&ae->signal);
++		_sanitise_rate_entry(&ae->rx_rate);
++		_sanitise_rate_entry(&ae->tx_rate);
++	}
++
++	return 0;
++}
++
++static int dot11ah_get_scanlist(const char *ifname, char *buf, int *len)
++{
++	static char path[PATH_MAX];
++	struct iwinfo_scanlist_entry *se;
++	/* 802.11ah short beacons do not have RSN IEs, so we want an active scan.
++	 * Also, the wpactl results do not include the VHT info which we need to determine
++	 * the actual channel/frequency.
++	 */
++	enum scanmode scanmode = SCANMODE_ACTIVE;
++	/* If hostapd_s1g is up on this interface, do a passive scan to minimise
++	 * disruption.
++	 */
++	if (sprintf(path, "/var/run/hostapd_s1g/%s", ifname) && access(path, F_OK) == 0) {
++		scanmode = SCANMODE_PASSIVE;
++	}
++
++	if (nl80211_get_scanlist(ifname, buf, len, scanmode))
++		return -1;
++
++	for (se = (struct iwinfo_scanlist_entry *)buf; se < (struct iwinfo_scanlist_entry *)(buf + *len); ++se) {
++		se->band = IWINFO_BAND_900;
++
++		/* Always report 1MHz primary for simplicity here. */
++		se->s1g_chan_info.primary_chan = get_s1g(g_map, se->channel)->halow_channel;
++
++		if (se->vht_chan_info.center_chan_1) {
++			se->channel = get_s1g(g_map, se->vht_chan_info.center_chan_1)->halow_channel;
++			se->mhz = (int) get_freq(g_map, se->channel);
++			se->offset = (get_freq(g_map, se->channel) - se->mhz) * 1000;
++		} else {
++			/* If we don't have center_chan_1, we don't attempt to report a primary channel
++			 * (even though strictly speaking we could derive this from the ht_chan_info).
++			 * We don't expect this to happen on current versions of the driver, as the VHT
++			 * Operation IE should be filled even for 1MHz/2MHz channels.
++			 */
++			se->channel = 0;
++			/* We don't have mhz since we're missing the main channel, but let's put in
++			 * the primary channel mhz for some idea.
++			 */
++			se->mhz = (int) get_freq(g_map, se->s1g_chan_info.primary_chan);
++			se->offset = (get_freq(g_map, se->channel) - se->mhz) * 1000;
++		}
++
++		switch (se->vht_chan_info.chan_width) {
++		case 0:
++			/* NB if there is no ht_chan_info/vht_chan_info, this means we report 1MHz */
++			se->s1g_chan_info.chan_width = se->ht_chan_info.secondary_chan_off ? 2 : 1;
++			break;
++		case 1:
++			se->s1g_chan_info.chan_width = 4;
++			break;
++		case 2:
++			se->s1g_chan_info.chan_width = 8;
++			break;
++		}
++
++		/* Clear chan info that we've mapped to s1g_chan_info */
++		memset(&(se->vht_chan_info), 0, sizeof(se->vht_chan_info));
++		memset(&(se->ht_chan_info), 0, sizeof(se->ht_chan_info));
++
++		/* Hack to make 0dBm a valid rssi is to report -1 dBm */
++		if (se->signal == 0)
++		{
++			se->signal		= 255;
++			se->quality		= 70;
++			se->quality_max		= 70;
++		}
++
++		/* 802.11ah has short beacons that don't contain RSN IEs, so if
++		 * we haven't got a probe response or some other info (e.g. cached)
++		 * we may not have any useful encryption info.
++		 * In this case, report OWE and SAE as the other possible valid modes,
++		 * as this will not exclude the user from trying these (they may work!).
++		 * This will also remove the WEP stuff that was added in the standard
++		 * no encryption info fallbacks in nl80211_get_scanlist_cb, as these
++		 * are definitely not reasonable.
++		 */
++		if (se->crypto.enabled && !se->crypto.wpa_version) {
++			se->crypto.wpa_version = 4;
++			se->crypto.auth_algs = 0;
++			se->crypto.pair_ciphers = IWINFO_CIPHER_CCMP;
++			se->crypto.group_ciphers = IWINFO_CIPHER_CCMP;
++			se->crypto.auth_suites = IWINFO_KMGMT_SAE | IWINFO_KMGMT_OWE;
++		}
++	}
++
++	return 0;
++}
++
++static int dot11ah_freq_compare(const void *a, const void *b)
++{
++	const struct iwinfo_freqlist_entry *fe1 = (const struct iwinfo_freqlist_entry *) a;
++	const struct iwinfo_freqlist_entry *fe2 = (const struct iwinfo_freqlist_entry *) b;
++	return ( fe1->mhz - fe2->mhz ) || (fe1->offset - fe2->offset);
++}
++
++static int dot11ah_get_freqlist(const char *ifname, char *buf, int *len)
++{
++	struct iwinfo_freqlist_entry *fe;
++	channel_to_halow_freq_t *ch_entry;
++	int bad_channels = 0;
++	const size_t fe_size = sizeof(struct iwinfo_freqlist_entry);
++	if(nl80211_get_freqlist(ifname, buf, len) < 0)
++		return -1;
++
++	for(char *p = buf; p < (buf + *len); p += fe_size){
++		fe = (struct iwinfo_freqlist_entry *) p;
++		ch_entry = get_s1g(g_map, fe->channel);
++
++		fe->channel = ch_entry->halow_channel;
++		fe->mhz = (int) get_freq(g_map, fe->channel);
++		fe->offset = (get_freq(g_map, fe->channel) - fe->mhz) * 1000;
++		fe->band = IWINFO_BAND_900;
++		fe->flags = 0;
++
++		if (fe->mhz <= 0) {
++			bad_channels += 1;
++		}
++	}
++
++	qsort(buf, *len/fe_size, fe_size, dot11ah_freq_compare);
++
++	if (bad_channels) {
++		// Workaround needed for SW-13784 (bad channels returned).
++		// Remove '0' frequency channels at start.
++		*len -= bad_channels * fe_size;
++
++		if (*len) {
++			memmove(buf, buf + bad_channels * fe_size, *len);
++		}
++	}
++
++	return 0;
++}
++
++static bool dot11ah_has_country(const char *countries, const char *country) {
++	while (countries[0] && countries[1]) {
++		if (countries[0] == country[0] && countries[1] == country[1]) {
++			return true;
++		}
++
++		if (countries[2] != ' ') {
++			break;
++		}
++
++		countries += 3;
++	}
++
++	return false;
++}
++
++static int dot11ah_get_countrylist(const char *ifname, char *buf, int *len)
++{
++	char *phy, path[PATH_MAX], countries[IWINFO_BUFSIZE];
++	const country_channel_map_t **halow_map;
++	struct iwinfo_country_entry *e = (struct iwinfo_country_entry *)buf;
++
++	phy = nl80211_ifname2phy(ifname);
++
++	if (!phy) {
++		*len = 0;
++		return 1;
++	}
++
++	snprintf(path, sizeof(path), "/sys/class/ieee80211/%s/device/countries", phy);
++
++	if (nl80211_readstr(path, countries, sizeof(countries)) <= 0) {
++		countries[0] = '\0';
++	}
++
++	strcpy(e->ccode, "00");
++	e->iso3166 = (int)e->ccode[0] * 256 + e->ccode[1];
++	e++;
++
++	for (halow_map = s1g_mapped_channel(); (*halow_map)->country[0]; ++halow_map) {
++		if (countries[0] && !dot11ah_has_country(countries, (*halow_map)->country)) {
++			continue;
++		}
++
++		strcpy(e->ccode, (*halow_map)->country);
++		e->iso3166 = (int)e->ccode[0] * 256 + e->ccode[1];
++		++e;
++	}
++
++	*len = (char *)e - buf;
++	return 0;
++}
++
++
++/* function copied as is from nl80211 version*/
++static int dot11ah_get_encryption(const char *ifname, char *buf)
++{
++	char *p;
++	int opmode;
++	uint8_t wpa_version = 0;
++	char wpa[2], wpa_key_mgmt[64], wpa_pairwise[16], wpa_groupwise[16];
++	char auth_algs[2], wep_key0[27], wep_key1[27], wep_key2[27], wep_key3[27];
++	char ieee80211w[2], pmf[2];
++	char mode[16];
++
++	struct iwinfo_crypto_entry *c = (struct iwinfo_crypto_entry *)buf;
++
++	/* WPA supplicant */
++	if (nl80211_wpactl_query(ifname,
++			"pairwise_cipher", wpa_pairwise,  sizeof(wpa_pairwise),
++			"group_cipher",    wpa_groupwise, sizeof(wpa_groupwise),
++			"key_mgmt",        wpa_key_mgmt,  sizeof(wpa_key_mgmt),
++			"pmf",             pmf,           sizeof(pmf),
++			"mode",            mode,          sizeof(mode)))
++	{
++		/* WEP or Open */
++		if (!strcmp(wpa_key_mgmt, "NONE"))
++		{
++			parse_wpa_ciphers(wpa_pairwise, &c->pair_ciphers);
++			parse_wpa_ciphers(wpa_groupwise, &c->group_ciphers);
++
++			if (c->pair_ciphers != 0 && c->pair_ciphers != IWINFO_CIPHER_NONE) {
++				c->enabled     = 1;
++				c->auth_suites = IWINFO_KMGMT_NONE;
++				c->auth_algs   = IWINFO_AUTH_OPEN | IWINFO_AUTH_SHARED;
++			}
++			else {
++				c->pair_ciphers = 0;
++				c->group_ciphers = 0;
++			}
++		}
++
++		/* MESH with SAE */
++		else if (!strcmp(mode, "mesh") && !strcmp(wpa_key_mgmt, "UNKNOWN"))
++		{
++			c->enabled = 1;
++			c->wpa_version = 4;
++			c->auth_suites = IWINFO_KMGMT_SAE;
++			c->pair_ciphers = IWINFO_CIPHER_CCMP;
++			c->group_ciphers = IWINFO_CIPHER_CCMP;
++		}
++
++		/* WPA */
++		else
++		{
++			parse_wpa_ciphers(wpa_pairwise, &c->pair_ciphers);
++			parse_wpa_ciphers(wpa_groupwise, &c->group_ciphers);
++
++			p = wpa_key_mgmt;
++
++			if (!strncmp(p, "WPA2-", 5) || !strncmp(p, "WPA2/", 5))
++			{
++				p += 5;
++				wpa_version = 2;
++			}
++			else if (!strncmp(p, "WPA-", 4))
++			{
++				p += 4;
++				wpa_version = 1;
++			}
++
++			parse_wpa_suites(p, wpa_version, &c->wpa_version, &c->auth_suites, atoi(pmf));
++
++			c->enabled = !!(c->wpa_version && c->auth_suites);
++		}
++
++		return 0;
++	}
++
++	/* Hostapd */
++	else if (nl80211_hostapd_query(ifname,
++				"wpa",          wpa,          sizeof(wpa),
++				"wpa_key_mgmt", wpa_key_mgmt, sizeof(wpa_key_mgmt),
++				"wpa_pairwise", wpa_pairwise, sizeof(wpa_pairwise),
++				"ieee80211w",   ieee80211w,   sizeof(ieee80211w),
++				"auth_algs",    auth_algs,    sizeof(auth_algs),
++				"wep_key0",     wep_key0,     sizeof(wep_key0),
++				"wep_key1",     wep_key1,     sizeof(wep_key1),
++				"wep_key2",     wep_key2,     sizeof(wep_key2),
++				"wep_key3",     wep_key3,     sizeof(wep_key3)))
++	{
++		c->wpa_version = 0;
++
++		if (wpa_key_mgmt[0])
++		{
++			for (p = strtok(wpa_key_mgmt, " \t"); p != NULL; p = strtok(NULL, " \t"))
++			{
++				if (!strncmp(p, "WPA-", 4))
++					p += 4;
++
++				if (!strncmp(p, "FT-", 3))
++					p += 3;
++
++				parse_wpa_suites(p, atoi(wpa), &c->wpa_version, &c->auth_suites, atoi(ieee80211w));
++			}
++
++			c->enabled = c->wpa_version ? 1 : 0;
++		}
++
++		if (wpa_pairwise[0])
++			parse_wpa_ciphers(wpa_pairwise, &c->pair_ciphers);
++
++		if (auth_algs[0])
++		{
++			switch (atoi(auth_algs))
++			{
++			case 1:
++				c->auth_algs |= IWINFO_AUTH_OPEN;
++				break;
++
++			case 2:
++				c->auth_algs |= IWINFO_AUTH_SHARED;
++				break;
++
++			case 3:
++				c->auth_algs |= IWINFO_AUTH_OPEN;
++				c->auth_algs |= IWINFO_AUTH_SHARED;
++				break;
++			}
++
++			c->pair_ciphers |= nl80211_check_wepkey(wep_key0);
++			c->pair_ciphers |= nl80211_check_wepkey(wep_key1);
++			c->pair_ciphers |= nl80211_check_wepkey(wep_key2);
++			c->pair_ciphers |= nl80211_check_wepkey(wep_key3);
++
++			c->enabled = (c->auth_algs && c->pair_ciphers) ? 1 : 0;
++		}
++
++		c->group_ciphers = c->pair_ciphers;
++
++		return 0;
++	}
++
++	/* Ad-Hoc or Mesh interfaces without wpa_supplicant are open */
++	else if (!nl80211_get_mode(ifname, &opmode) &&
++	         (opmode == IWINFO_OPMODE_ADHOC ||
++	          opmode == IWINFO_OPMODE_MESHPOINT))
++	{
++		c->enabled = 0;
++
++		return 0;
++	}
++
++
++	return -1;
++}
++
++const struct iwinfo_ops dot11ah_ops = {
++	.name             = "dot11ah",
++	.probe            = dot11ah_probe,
++	.channel          = dot11ah_get_channel,
++	.center_chan1     = dot11ah_get_center_chan1,
++	.center_chan2     = dot11ah_get_center_chan2,
++	.center_width     = dot11ah_get_center_width,
++	.frequency        = dot11ah_get_frequency,
++	.frequency_offset = nl80211_get_frequency_offset,
++	.txpower          = nl80211_get_txpower,
++	.txpower_offset   = nl80211_get_txpower_offset,
++	.bitrate          = dot11ah_get_bitrate,
++	.signal           = dot11ah_get_signal,
++	.noise            = dot11ah_get_noise,
++	.quality          = dot11ah_get_quality,
++	.quality_max      = nl80211_get_quality_max,
++	.mbssid_support   = nl80211_get_mbssid_support,
++	.hwmodelist       = dot11ah_get_hwmodelist,
++	.htmodelist       = dot11ah_get_htmodelist,
++	.htmode           = dot11ah_get_htmode,
++	.mode             = nl80211_get_mode,
++	.ssid             = nl80211_get_ssid,
++	.bssid            = nl80211_get_bssid,
++	.country          = dot11ah_get_country,
++	.hardware_id      = nl80211_get_hardware_id,
++	.hardware_name    = dot11ah_get_hardware_name,
++	.encryption       = dot11ah_get_encryption,
++	.phyname          = nl80211_get_phyname,
++	.assoclist        = dot11ah_get_assoclist,
++	.txpwrlist        = nl80211_get_txpwrlist,
++	.scanlist         = dot11ah_get_scanlist,
++	.freqlist         = dot11ah_get_freqlist,
++	.countrylist      = dot11ah_get_countrylist,
++	.survey           = nl80211_get_survey,
++	.lookup_phy       = nl80211_lookup_phyname,
++	.phy_path         = nl80211_phy_path,
++	.close            = nl80211_close
++};
+diff --git a/iwinfo_nl80211.h b/iwinfo_nl80211.h
+index 2dff08b..831c1f1 100644
+--- a/iwinfo_nl80211.h
++++ b/iwinfo_nl80211.h
+@@ -27,6 +27,7 @@
+ #include <signal.h>
+ #include <sys/un.h>
+ #include <netlink/netlink.h>
++#include <netlink/attr.h>
+ #include <netlink/genl/genl.h>
+ #include <netlink/genl/family.h>
+ #include <netlink/genl/ctrl.h>
+diff --git a/iwinfo_utils.c b/iwinfo_utils.c
+index 279c307..c3b95f6 100644
+--- a/iwinfo_utils.c
++++ b/iwinfo_utils.c
+@@ -2,6 +2,7 @@
+  * iwinfo - Wireless Information Library - Shared utility routines
+  *
+  *   Copyright (C) 2010 Jo-Philipp Wich <xm@subsignal.org>
++ *   Copyright 2022 Morse Micro
+  *
+  * The iwinfo library is free software: you can redistribute it and/or
+  * modify it under the terms of the GNU General Public License version 2
+@@ -151,8 +152,8 @@ uint8_t iwinfo_ghz2band(uint32_t ghz)
+ 
+ size_t iwinfo_format_hwmodes(int modes, char *buf, size_t len)
+ {
+-	// bit numbers as per IWINFO_80211_*:  ad ac ax  a  b  be g  n
+-	const int order[IWINFO_80211_COUNT] = { 5, 4, 6, 0, 1, 7, 2, 3 };
++	// bit numbers as per IWINFO_80211_*:  ad ac ax  a  ah b  be g  n
++	const int order[IWINFO_80211_COUNT] = { 5, 4, 6, 0, 8, 1, 7, 2, 3 };
+ 	size_t res = 0;
+ 	int i;
+ 
+@@ -615,6 +616,25 @@ void iwinfo_parse_rsn(struct iwinfo_crypto_entry *c, uint8_t *data, uint8_t len,
+ 	len -= 2 + (count * 4);
+ }
+ 
++void iwinfo_parse_rsnxe(struct iwinfo_crypto_entry *c, uint8_t *data, uint8_t len)
++{
++	if (len > 2)
++		return;
++
++	c->prot_twt = (data[0] >> 4) & 0x1;
++	c->sae_h2e  = (data[0] >> 5) & 0x1;
++	c->sae_pk   = (data[0] >> 6) & 0x1;
++	len -= 1;
++	data += 1;
++
++	if (len == 0)
++		return;
++
++	c->secure_ltf     = (data[0]) & 0x1;
++	c->secure_rtt     = (data[0] >> 1) & 0x1;
++	c->prot_range_neg = (data[0] >> 2) & 0x1;
++}
++
+ struct uci_section *iwinfo_uci_get_radio(const char *name, const char *type)
+ {
+ 	struct uci_ptr ptr = {
+diff --git a/iwinfo_wext.c b/iwinfo_wext.c
+index b68d230..98b0bef 100644
+--- a/iwinfo_wext.c
++++ b/iwinfo_wext.c
+@@ -219,7 +219,7 @@ static int wext_get_frequency(const char *ifname, int *buf)
+ 				{
+ 					if( range.freq[i].i == channel )
+ 					{
+-						*buf = wext_freq2mhz(&range.freq[i]);
++						*buf = MHZ_TO_KHZ(wext_freq2mhz(&range.freq[i]));
+ 						return 0;
+ 					}
+ 				}
+@@ -227,7 +227,7 @@ static int wext_get_frequency(const char *ifname, int *buf)
+ 		}
+ 		else
+ 		{
+-			*buf = wext_freq2mhz(&wrq.u.freq);
++			*buf = MHZ_TO_KHZ(wext_freq2mhz(&wrq.u.freq));
+ 			return 0;
+ 		}
+ 	}
+@@ -395,6 +395,7 @@ static int wext_get_freqlist(const char *ifname, char *buf, int *len)
+ 		for(i = 0; i < range.num_frequency; i++)
+ 		{
+ 			entry.mhz        = wext_freq2mhz(&range.freq[i]);
++			entry.offset     = 0;
+ 			entry.channel    = range.freq[i].i;
+ 			entry.restricted = 0;
+ 
+diff --git a/iwinfo_wl.c b/iwinfo_wl.c
+index 9ec78cd..9ea738d 100644
+--- a/iwinfo_wl.c
++++ b/iwinfo_wl.c
+@@ -158,7 +158,7 @@ static int wl_get_center_chan2(const char *ifname, int *buf)
+ 
+ static int wl_get_frequency(const char *ifname, int *buf)
+ {
+-	return wext_ops.frequency(ifname, buf);
++	return MHZ_TO_KHZ(wext_ops.frequency(ifname, buf));
+ }
+ 
+ static int wl_get_txpower(const char *ifname, int *buf)
