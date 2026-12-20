@@ -285,6 +285,10 @@ drv_morse_init_iface_config() {
 	hostapd_common_add_bss_config
 	config_add_string 'macaddr:macaddr' ifname
 	config_add_boolean wds powersave enable
+	# OpenMANET: OpenWrt 25.12's hostapd_common_add_bss_config no longer
+	# declares wmm, but morse_overrides.sh still reads it; netifd passes a
+	# handler only the options it declares.
+	config_add_boolean wmm
 	config_add_string wds_bridge
 	config_add_boolean wps_virtual_push_button
 	config_add_boolean dpp_configurator_connectivity
