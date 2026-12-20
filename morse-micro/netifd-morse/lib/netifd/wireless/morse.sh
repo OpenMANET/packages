@@ -607,6 +607,7 @@ drv_morse_setup() {
 		# "same" set of basic info (see morse_hostapd_conf_setup) to avoid
 		# confusion.
 		hostapd_conf_files=
+		morse_primary_ap_seen=0
 		for_each_interface "ap" morse_setup_ap "$hostapd_conf_file"
 		# We use "$hostapd_conf_files"; this is just the common info that
 		# we can now remove.
@@ -1003,9 +1004,13 @@ morse_setup_ap() {
 
 	[ -n "$vif_txpower" ] && iw dev "$ifname" set txpower fixed "${vif_txpower%%.*}00"
 
-	if [ "$iface_index" != 0 ] && [ "$interface_first" = ap ]; then
+	# The first AP brought up is the primary BSS; any other is secondary.
+	# Don't test iface_index for 0: netifd numbers interfaces from 0 on
+	# OpenWrt 24.10 but from 01 on 25.12.
+	if [ "$morse_primary_ap_seen" = 1 ]; then
 		morse_hostapd_add_bss "$hostapd_conf_file" "$phy" "$ifname" "$macaddr" secondary
 	else
+		morse_primary_ap_seen=1
 		morse_hostapd_add_bss "$hostapd_conf_file" "$phy" "$ifname" "$macaddr" primary
 	fi
 
