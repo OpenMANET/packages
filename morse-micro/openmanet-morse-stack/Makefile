@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanet-morse-stack
 PKG_VERSION:=1.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=Apache-2.0
 
 include $(INCLUDE_DIR)/package.mk
@@ -40,7 +40,7 @@ define Package/openmanet-morse-stack
 	+morse-bundle \
 	+morse-button \
 	+morse-leds \
-	+morse_mesh11sd \
+	+openmanet_mesh11sd \
 	+morse-board-config \
 	+morse-board-config-hotplug-model \
 	+luci-lib-morseui \
