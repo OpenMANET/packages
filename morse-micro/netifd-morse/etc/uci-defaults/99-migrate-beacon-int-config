@@ -3,29 +3,67 @@
 . /lib/functions.sh
 . /lib/netifd/morse/morse_utils.sh
 
+# The Morse handler reads beacon_int from each wifi-iface, so move it there
+# from Morse wifi-devices.
+#
+# OpenWrt 25.12's ucode handler for other radios (mac80211) reads beacon_int
+# only from the wifi-device. Older versions of this script moved it to the
+# interfaces of every radio, so move such a value back to its device.
+
 _set_beacon_int_for_wifi_iface() {
 	local iface="$1"
 	local device="$2"
 	local beacon_int="$3"
+	local device_config beacon_int_iface
 
 	# Check if it's the same device
 	config_get device_config "$iface" device
 	config_get beacon_int_iface "$iface" beacon_int
-	if [ "$device_config" = "$device" ] && [ -z $beacon_int_iface ]; then
-		uci set wireless."${iface}".beacon_int="$beacon_int"
+	if [ "$device_config" = "$device" ] && [ -z "$beacon_int_iface" ]; then
+		uci -q set wireless."${iface}".beacon_int="$beacon_int"
 	fi
 }
 
-_get_beacon_int_from_each_device() {
+_take_beacon_int_from_wifi_iface() {
+	local iface="$1"
+	local device="$2"
+	local device_config beacon_int_iface
+
+	config_get device_config "$iface" device
+	[ "$device_config" = "$device" ] || return 0
+	config_get beacon_int_iface "$iface" beacon_int
+	[ -n "$beacon_int_iface" ] || return 0
+
+	if [ -z "$device_beacon_int" ]; then
+		device_beacon_int="$beacon_int_iface"
+	elif [ "$beacon_int_iface" != "$device_beacon_int" ]; then
+		logger -t migrate-beacon-int "$device: interface $iface had beacon_int $beacon_int_iface; using $device_beacon_int for the radio"
+	fi
+	uci -q delete wireless."${iface}".beacon_int
+}
+
+_migrate_beacon_int_for_device() {
 	local config="$1"
+	local type beacon_int
 
+	config_get type "$config" type
 	config_get beacon_int "$config" beacon_int
-	[ -n "$beacon_int" ] || return 1
 
-	config_foreach _set_beacon_int_for_wifi_iface wifi-iface "$config" "$beacon_int"
-	uci delete wireless."${config}".beacon_int
+	if [ "$type" = morse ]; then
+		[ -n "$beacon_int" ] || return 0
+		config_foreach _set_beacon_int_for_wifi_iface wifi-iface "$config" "$beacon_int"
+		uci -q delete wireless."${config}".beacon_int
+	else
+		# Keep a value already set on the device.
+		[ -z "$beacon_int" ] || return 0
+		device_beacon_int=
+		config_foreach _take_beacon_int_from_wifi_iface wifi-iface "$config"
+		[ -n "$device_beacon_int" ] || return 0
+		uci -q set wireless."${config}".beacon_int="$device_beacon_int"
+	fi
 }
 
 config_load wireless
-config_foreach _get_beacon_int_from_each_device wifi-device
+config_foreach _migrate_beacon_int_for_device wifi-device
 uci commit wireless
+exit 0
