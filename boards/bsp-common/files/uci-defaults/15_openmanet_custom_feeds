@@ -1,55 +1,22 @@
 #!/bin/sh
+# Point apk at the OpenMANET package repository.
+#
+# The lines go into customfeeds.list because that is the file LuCI's
+# Software page shows and edits. Only lines for the OpenMANET repository are
+# rewritten, so a user's own lines stay. This runs on first boot and again on
+# the first boot after every sysupgrade, which moves the lines to the new
+# release's repository.
 
-# Load OpenWrt release information from /etc/openwrt_release
-# This function sources the release file and exports the distribution variables
-# for use throughout the script.
-load_openwrt_release() {
-    local release_file="/etc/openwrt_release"
+. /etc/openwrt_release
 
-    if [ -f "$release_file" ]; then
-        # Source the release file to load variables
-        . "$release_file"
+repo="https://openmanet.github.io/packages-repo"
+feeds=/etc/apk/repositories.d/customfeeds.list
 
-        # Export variables for use in the script
-        export DISTRIB_ID
-        export DISTRIB_RELEASE
-        export DISTRIB_REVISION
-        export DISTRIB_TARGET
-        export DISTRIB_ARCH
-        export DISTRIB_DESCRIPTION
-        export DISTRIB_TAINTS
+mkdir -p "${feeds%/*}"
+{
+	[ -f "$feeds" ] && grep -v -F "${repo}/" "$feeds"
+	echo "${repo}/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}/openmanet/packages.adb"
+	echo "${repo}/${DISTRIB_RELEASE}/targets/${DISTRIB_TARGET}/packages/packages.adb"
+} > "${feeds}.new" && mv "${feeds}.new" "$feeds"
 
-        return 0
-    else
-        echo "Warning: $release_file not found" >&2
-        return 1
-    fi
-}
-
-# Configure custom feeds in /etc/opkg/customfeeds.conf
-# This function appends custom feed repositories using the distribution
-# release and architecture information.
-configure_custom_feeds() {
-    local feeds_conf="/etc/opkg/customfeeds.conf"
-    local feed_base_url="https://openmanet.github.io/packages-repo/${DISTRIB_RELEASE}/packages/${DISTRIB_ARCH}"
-    local target_feed_url="https://openmanet.github.io/packages-repo/${DISTRIB_RELEASE}/targets/${DISTRIB_TARGET}"
-
-    # List of feed names to configure
-    local feeds="openmanet"
-
-    # Create or clear the custom feeds file
-    > "$feeds_conf"
-
-    # Add each feed to the configuration
-    for feed in $feeds; do
-        echo "src/gz $feed ${feed_base_url}/${feed}" >> "$feeds_conf"
-    done
-
-    # Add Feed for Target Specific Packages
-    echo "src/gz target ${target_feed_url}/packages" >> "$feeds_conf"
-
-    return 0
-}
-
-load_openwrt_release
-configure_custom_feeds
+exit 0
