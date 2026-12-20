@@ -1,0 +1,18 @@
+#!/bin/sh
+# Add wifi-device sections for the radios found so far, before the
+# uci-defaults that edit them run.
+#
+# OpenWrt 25.12's /etc/init.d/boot runs "wifi config" before kmodloader.
+# Radios whose driver kmodloader loads (Morse, mt76, brcmfmac) are then
+# added only by the 10-wifi-detect hotplug, which runs on its own schedule.
+# On a fresh install or after a factory reset, 94_openmanet_setup_wifi,
+# 95-morse-wireless-defaults, 97_2g_radio_defaults, 99_morse_radio_defaults
+# and the board defaults could run before their radios exist, change
+# nothing and be deleted. OpenWrt 24.10 (OpenMANET 1.9) ran "wifi config"
+# after kmodloader; running it again here restores that order.
+#
+# Like 1.9, this only sees radios whose driver has finished probing.
+
+[ -f /etc/board.json ] && /sbin/wifi config
+
+exit 0
