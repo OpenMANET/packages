@@ -1,0 +1,52 @@
+#!/bin/sh
+# OpenMANET Wi-Fi defaults for radio0 and radio1 on a fresh install.
+#
+# This was board.d/03_openmanet_wifi. OpenWrt 25.12 runs board.d in preinit
+# (82_config_generate), before any "wifi config", so on a fresh install or
+# after a factory reset there were no radios to set up yet. As a UCI default
+# it runs after 90_openmanet_wifi_config has added the radios, and before
+# Morse's 95-morse-wireless-defaults, as board.d did on OpenMANET 1.9.
+# A sysupgrade that restored the Wi-Fi config keeps it.
+
+[ ! -f /tmp/openmanet-restored-wireless ] || exit 0
+
+. /lib/functions.sh
+
+case "$(board_name)" in
+bcm2711,raven)
+	;;
+*)
+	exit 0
+	;;
+esac
+
+for radio in radio0 radio1; do
+	# Radio doesn't exist.
+	uci -q get wireless."$radio" >/dev/null || continue
+
+	# Set fixed channel
+	channel=
+	band=$(uci -q get wireless."$radio".band)
+	[ "$band" = "2g" ] && channel=6
+	[ "$band" = "5g" ] && channel=36
+	[ -n "$channel" ] && uci -q set wireless."$radio".channel="$channel"
+
+	# Set country
+	uci -q set wireless."$radio".country="US"
+
+	# Enable the radio and its default AP. OpenWrt 25.12 puts disabled=1
+	# on the default wifi-iface, not on the wifi-device.
+	uci -q set wireless."$radio".disabled="0"
+	uci -q set wireless.default_"$radio".disabled="0"
+
+	# Set SSID and password
+	ssid_name="openmanet"
+	[ "$band" = "5g" ] && ssid_name="${ssid_name}_5g"
+	uci -q set wireless.default_"$radio".ssid="$ssid_name"
+	uci -q set wireless.default_"$radio".encryption="psk2"
+	uci -q set wireless.default_"$radio".key="openmanet"
+done
+
+uci commit wireless
+
+exit 0
