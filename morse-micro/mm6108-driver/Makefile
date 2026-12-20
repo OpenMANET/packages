@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mm6108-driver
-PKG_RELEASE:=6
+PKG_RELEASE:=7
 
 PKG_VERSION:=2.2.2
 PKG_LICENSE:=GPLv2

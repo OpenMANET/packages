@@ -10,7 +10,7 @@ Date:   Wed Sep 17 17:33:53 2025 +1000
  	return vif;
  }
  
-+struct ieee80211_vif *morse_get_active_ap(struct morse *mors)
++static struct ieee80211_vif *morse_get_active_ap(struct morse *mors)
 +{
 +	int vif_id = 0;
 +	struct ieee80211_vif *vif = NULL;
