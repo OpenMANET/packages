@@ -1,6 +1,6 @@
 --- a/internal/protocols/rpicamera/rpicamera.go
 +++ b/internal/protocols/rpicamera/rpicamera.go
-@@ -160,6 +160,16 @@
+@@ -160,6 +160,16 @@ func New(
  		env = append(env, "OPENMANET_SOFTWARE_H264=1")
  	}
  

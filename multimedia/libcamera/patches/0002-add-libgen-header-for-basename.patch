@@ -4,7 +4,6 @@ Subject: libcamera: include libgen.h for basename()
 --- a/utils/ipu3/ipu3-pack.c
 +++ b/utils/ipu3/ipu3-pack.c
 @@ -8,6 +8,7 @@
- #define _GNU_SOURCE
  
  #include <errno.h>
  #include <fcntl.h>
@@ -12,10 +11,3 @@ Subject: libcamera: include libgen.h for basename()
  #include <stdint.h>
  #include <stdio.h>
  #include <string.h>
-@@ -17,9 +17,9 @@
- 
--static void usage(const char *argv0)
-+static void usage(char *argv0)
- {
- 
- 	printf("Usage: %s input-file output-file\n", basename(argv0));

@@ -1,6 +1,7 @@
 --- a/internal/protocols/rpicamera/exe/main.c
 +++ b/internal/protocols/rpicamera/exe/main.c
-@@ -62,4 +62,10 @@
+@@ -61,6 +61,12 @@ int main() {
+     pthread_mutex_init(&pipe_video_mutex, NULL);
      pthread_mutex_lock(&pipe_video_mutex);
  
 +#ifdef SOFTWARE_H264
@@ -11,9 +12,11 @@
 +#endif
      camera_t *cam;
      ok = camera_create(
+         &params,
 --- a/internal/protocols/rpicamera/exe/parameters.c
 +++ b/internal/protocols/rpicamera/exe/parameters.c
-@@ -154,4 +154,14 @@
+@@ -153,6 +153,16 @@ bool parameters_unserialize(parameters_t
+     free(tmp);
  
      params->buffer_count = 6;
 +#ifdef SOFTWARE_H264
@@ -28,21 +31,26 @@
 +#endif
      params->capture_buffer_count = params->buffer_count * 2;
  
+     return true;
 --- a/internal/protocols/rpicamera/exe/software_encoder.c
 +++ b/internal/protocols/rpicamera/exe/software_encoder.c
-@@ -40,4 +40,6 @@
+@@ -39,6 +39,8 @@ bool software_encoder_create(const param
+     p.i_scenecut_threshold = 0;
      p.i_level_idc = camera->level == V4L2_MPEG_VIDEO_H264_LEVEL_4_0 ? 40 :
                      camera->level == V4L2_MPEG_VIDEO_H264_LEVEL_4_1 ? 41 : 42;
 +    if (camera->width == 2560 && camera->height == 1440)
 +        p.i_level_idc = -1; // Let x264 signal a level that supports the frame size.
      rate(&p, camera);
      const char *profile = camera->profile == V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE ? "baseline" :
+                           camera->profile == V4L2_MPEG_VIDEO_H264_PROFILE_MAIN ? "main" : "high";
 --- a/internal/protocols/rpicamera/rpicamera.go
 +++ b/internal/protocols/rpicamera/rpicamera.go
-@@ -168,4 +168,6 @@
+@@ -167,6 +167,8 @@ func New(
+ 			params.Width, params.Height = 1280, 720
  		case "1080p":
  			params.Width, params.Height = 1920, 1080
 +		case "1440p":
 +			env = append(env, "OPENMANET_CAMERA_1440P=1")
  		}
  	}
+ 

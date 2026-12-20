@@ -3,7 +3,9 @@ Subject: libcamera: fix ipu3-pack argv0 signature
 
 --- a/utils/ipu3/ipu3-pack.c
 +++ b/utils/ipu3/ipu3-pack.c
-@@ -17,7 +17,7 @@
+@@ -16,7 +16,7 @@
+ #include <sys/types.h>
+ #include <unistd.h>
  
 -static void usage(const char *argv0)
 +static void usage(char *argv0)

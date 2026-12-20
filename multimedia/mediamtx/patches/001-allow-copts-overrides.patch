@@ -1,5 +1,3 @@
-diff --git a/internal/protocols/rpicamera/exe/Makefile b/internal/protocols/rpicamera/exe/Makefile
-index d2a1901..16fbf3b 100644
 --- a/internal/protocols/rpicamera/exe/Makefile
 +++ b/internal/protocols/rpicamera/exe/Makefile
 @@ -1,4 +1,4 @@

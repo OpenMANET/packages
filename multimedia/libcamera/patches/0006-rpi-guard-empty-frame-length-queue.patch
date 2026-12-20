@@ -15,11 +15,9 @@ stream configuration.
  src/ipa/rpi/common/ipa_base.cpp | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/src/ipa/rpi/common/ipa_base.cpp b/src/ipa/rpi/common/ipa_base.cpp
-index 73cb3f2..2e46c3f 100644
 --- a/src/ipa/rpi/common/ipa_base.cpp
 +++ b/src/ipa/rpi/common/ipa_base.cpp
-@@ -1321,7 +1321,8 @@ void IpaBase::applyAGC(const struct AgcStatus *agcStatus, ControlList &ctrls)
+@@ -1321,7 +1321,8 @@ void IpaBase::applyAGC(const struct AgcS
  	 * elements. This will be used to advertise a camera timeout value to the
  	 * pipeline handler.
  	 */
@@ -29,5 +27,3 @@ index 73cb3f2..2e46c3f 100644
  	frameLengths_.push_back(helper_->exposure(vblank + mode_.height,
  						  helper_->hblankToLineLength(hblank)));
  }
--- 
-2.43.0

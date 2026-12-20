@@ -1,5 +1,3 @@
-diff --git a/internal/protocols/rpicamera/exe/Makefile b/internal/protocols/rpicamera/exe/Makefile
-index d2a1901..e52ced3 100644
 --- a/internal/protocols/rpicamera/exe/Makefile
 +++ b/internal/protocols/rpicamera/exe/Makefile
 @@ -34,6 +34,12 @@ OBJS = \
@@ -15,11 +13,9 @@ index d2a1901..e52ced3 100644
  all: exe
  
  text_font.h: text_font.ttf
-diff --git a/internal/protocols/rpicamera/exe/encoder.h b/internal/protocols/rpicamera/exe/encoder.h
-index eb1e792..0fc99ed 100644
 --- a/internal/protocols/rpicamera/exe/encoder.h
 +++ b/internal/protocols/rpicamera/exe/encoder.h
-@@ -12,4 +12,9 @@ bool encoder_create(const parameters_t *params, int stride, int colorspace, enco
+@@ -12,4 +12,9 @@ bool encoder_create(const parameters_t *
  void encoder_encode(encoder_t *enc, int buffer_fd, size_t size, int64_t timestamp_us);
  void encoder_reload_params(encoder_t *enc, const parameters_t *params);
  
@@ -29,8 +25,6 @@ index eb1e792..0fc99ed 100644
 +void software_encoder_reload(const parameters_t *params);
 +#endif
  #endif
-diff --git a/internal/protocols/rpicamera/exe/main.c b/internal/protocols/rpicamera/exe/main.c
-index bb37921..e71b671 100644
 --- a/internal/protocols/rpicamera/exe/main.c
 +++ b/internal/protocols/rpicamera/exe/main.c
 @@ -16,6 +16,9 @@ static int pipe_video_fd;
@@ -106,9 +100,6 @@ index bb37921..e71b671 100644
                  parameters_destroy(&params);
              }
          }
-diff --git a/internal/protocols/rpicamera/exe/software_encoder.c b/internal/protocols/rpicamera/exe/software_encoder.c
-new file mode 100644
-index 0000000..44852fe
 --- /dev/null
 +++ b/internal/protocols/rpicamera/exe/software_encoder.c
 @@ -0,0 +1,94 @@
@@ -206,8 +197,6 @@ index 0000000..44852fe
 +    if (bytes > 0) output(ts - first_ts, nal[0].p_payload, bytes);
 +    pthread_mutex_unlock(&lock);
 +}
-diff --git a/internal/protocols/rpicamera/rpicamera.go b/internal/protocols/rpicamera/rpicamera.go
-index 969d978..8a4734e 100644
 --- a/internal/protocols/rpicamera/rpicamera.go
 +++ b/internal/protocols/rpicamera/rpicamera.go
 @@ -154,6 +154,12 @@ func New(

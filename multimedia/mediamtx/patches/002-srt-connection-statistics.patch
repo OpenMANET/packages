@@ -1,6 +1,6 @@
 --- a/apidocs/openapi.yaml
 +++ b/apidocs/openapi.yaml
-@@ -585,6 +585,15 @@
+@@ -585,6 +585,15 @@ components:
            type: integer
            format: int64
  
@@ -18,7 +18,7 @@
        properties:
 --- a/internal/defs/api.go
 +++ b/internal/defs/api.go
-@@ -146,13 +146,15 @@
+@@ -146,13 +146,15 @@ const (
  
  // APISRTConn is a SRT connection.
  type APISRTConn struct {
@@ -43,7 +43,7 @@
  // APISRTConnList is a list of SRT connections.
 --- a/internal/servers/srt/conn.go
 +++ b/internal/servers/srt/conn.go
-@@ -409,18 +409,24 @@
+@@ -409,18 +409,24 @@ func (c *conn) apiItem() *defs.APISRTCon
  
  	bytesReceived := uint64(0)
  	bytesSent := uint64(0)
