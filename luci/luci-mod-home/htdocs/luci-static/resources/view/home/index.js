@@ -660,7 +660,7 @@ function createNetworkInterfacesCard(networks, wifiDevices) {
 			E('div', { class: 'ifacebox-head' }, d.getName()),
 			E('div', { class: 'ifacebox-body' }, [
 				// From render_iface in luci-mod-network
-				E('img', { src: L.resource('icons/%s%s.png').format(d.getType() || 'ethernet', d.getCarrier() ? '' : '_disabled') }),
+				E('img', { src: L.resource('icons/%s%s.svg').format(d.getType() || 'ethernet', d.getCarrier() ? '' : '_disabled') }),
 			]),
 		])));
 	}
