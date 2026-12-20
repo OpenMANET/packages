@@ -9,10 +9,11 @@ migrate_thin_lmac() {
 
 	config_get thin_lmac "$config" thin_lmac
 	if [ "$thin_lmac" = 1 ]; then
-		uci set "wireless.$config.firmware_type"='thin_lmac'
+		uci -q set "wireless.$config.firmware_type"='thin_lmac'
 	fi
-	uci delete "wireless.$config.thin_lmac"
+	uci -q delete "wireless.$config.thin_lmac"
 }
 
 config_load wireless
 config_foreach migrate_thin_lmac wifi-device
+exit 0

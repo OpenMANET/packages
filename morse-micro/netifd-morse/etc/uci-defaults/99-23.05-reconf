@@ -12,9 +12,10 @@ force_no_reconf() {
 	config_get type "$config" type
 	[ "$type" = "morse" ] || return 1
 
-	uci set wireless."${config}".reconf="0"
+	uci -q set wireless."${config}".reconf="0"
 }
 
 config_load wireless
 
 config_foreach force_no_reconf wifi-device
+exit 0
