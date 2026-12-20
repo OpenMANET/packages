@@ -10,13 +10,18 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=camera-onvif-server
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_VERSION:=v_0_7
-PKG_VERSION=$(PKG_SOURCE_VERSION)
+# APK needs a numeric PKG_VERSION. The tag stays in PKG_SOURCE_VERSION and
+# names the tarball and build directory.
+PKG_VERSION:=0.7
+PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)
+PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.zst
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_SOURCE_SUBDIR)
 PKG_SOURCE_URL:=https://github.com/MorseMicro/camera-onvif-server.git
-PKG_MIRROR_HASH:=4291671fcccbb91995ea8b1935d2c1ad5e89807d7dac12fa2965a4a7f85bf1cd
+PKG_MIRROR_HASH:=aa1f07f4b0c9a5762f0af14e9c65e2637c88cc2697ad524f62cd7480b1010d45
 
 PKG_LICENSE:=GPL-2.0
 
