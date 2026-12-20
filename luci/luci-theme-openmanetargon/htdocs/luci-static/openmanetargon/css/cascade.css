@@ -3505,11 +3505,13 @@ div[style*="display:grid;grid-template-columns:repeat"] {
 }
 
 /* software */
-[data-page="admin-system-opkg"] h2 {
+[data-page="admin-system-opkg"] h2,
+[data-page="admin-system-package-manager"] h2 {
   margin-left: 0;
 }
 
-[data-page="admin-system-opkg"] input[name="filter_i18n"] {
+[data-page="admin-system-opkg"] input[name="filter_i18n"],
+[data-page="admin-system-package-manager"] input[name="filter_i18n"] {
   top: 2px;
   vertical-align: text-top;
 }
@@ -3532,7 +3534,8 @@ div[style*="display:grid;grid-template-columns:repeat"] {
   margin-bottom: 0.2rem;
 }
 
-[data-page="admin-system-opkg"] div.btn {
+[data-page="admin-system-opkg"] div.btn,
+[data-page="admin-system-package-manager"] div.btn {
   line-height: 3;
   display: inline;
   padding: 0.3rem 0.6rem;

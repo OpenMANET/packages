@@ -730,7 +730,8 @@ td>.ifacebadge,
 #cbi-wireless>#wifi_assoclist_table,
 [data-tab-title],
 [data-page^="admin-system-admin"]:not(.node-main-login) .cbi-map:not(#cbi-dropbear),
-[data-page="admin-system-opkg"] #maincontent>.container {
+[data-page="admin-system-opkg"] #maincontent>.container,
+[data-page="admin-system-package-manager"] #maincontent>.container {
   background: var(--dark) !important;
   box-shadow: 0 0 .5rem 0 rgba(0, 0, 0, 0.35)
 }
@@ -871,7 +872,8 @@ input,
   background: var(--dark-primary)
 }
 
-[data-page="admin-system-opkg"] h2 {
+[data-page="admin-system-opkg"] h2,
+[data-page="admin-system-package-manager"] h2 {
   color: #ccc !important
 }
 
