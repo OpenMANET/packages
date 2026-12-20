@@ -1,16 +1,20 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=smart_manager
-PKG_VERSION:=mm8108-2.0.0
-PKG_RELEASE=4
+PKG_VERSION:=2.2.3
+PKG_RELEASE=1
 
 PKG_LICENSE:=BSD-3-Clause
 
+# APK needs a numeric PKG_VERSION. The Morse tag stays in PKG_SOURCE_VERSION
+# and names the tarball and build directory.
+PKG_SOURCE_VERSION:=mm8108-$(PKG_VERSION)
+PKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)
+PKG_SOURCE:=$(PKG_SOURCE_SUBDIR).tar.zst
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_SOURCE_SUBDIR)
 PKG_SOURCE_URL:=https://github.com/MorseMicro/smart-manager.git
+PKG_MIRROR_HASH:=f6537a676b9960c94fb8e48da294a74602b45efe32e14e26200a6ba9cf282172
 PKG_SOURCE_PROTO:=git
-PKG_SOURCE_VERSION:=$(PKG_VERSION)
-PKG_MIRROR_HASH:=ec41ee8f762abf6ea4a11dddd5ca2c72b049f4ae8948da5a3eebc50727880506
-PKG_SOURCE_MIRROR:=0
 PATCH_DIR:=./patches/mm81x
 
 PKG_MAINTAINER:=Morse Micro
@@ -29,7 +33,7 @@ define Package/smart_manager
   USERID:=network=101:network=101
 endef
 
-SCONS_OPTIONS+="MORSE_VERSION=$(PKG_VERSION)"
+SCONS_OPTIONS+="MORSE_VERSION=$(PKG_SOURCE_VERSION)"
 
 define Build/Configure
 	(cd $(PKG_BUILD_DIR); \

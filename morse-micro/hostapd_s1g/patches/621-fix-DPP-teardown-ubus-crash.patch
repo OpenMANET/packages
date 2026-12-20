@@ -1,6 +1,6 @@
 --- a/src/ap/hostapd.c
 +++ b/src/ap/hostapd.c
-@@ -512,7 +512,6 @@
+@@ -516,7 +516,6 @@ void hostapd_free_hapd_data(struct hosta
  	hapd->beacon_set_done = 0;
  
  	wpa_printf(MSG_DEBUG, "%s(%s)", __func__, hapd->conf->iface);
@@ -8,7 +8,7 @@
  	accounting_deinit(hapd);
  	hostapd_deinit_wpa(hapd);
  	vlan_deinit(hapd);
-@@ -553,6 +552,9 @@
+@@ -557,6 +556,9 @@ void hostapd_free_hapd_data(struct hosta
  	gas_query_ap_deinit(hapd->gas);
  	hapd->gas = NULL;
  #endif /* CONFIG_DPP */
@@ -20,7 +20,7 @@
  #endif /* CONFIG_NAN_USD */
 --- a/wpa_supplicant/wpa_supplicant.c
 +++ b/wpa_supplicant/wpa_supplicant.c
-@@ -8118,6 +8118,8 @@
+@@ -8616,6 +8616,8 @@ static void wpa_supplicant_deinit_iface(
  		wpa_s->conf = NULL;
  	}
  
@@ -29,7 +29,7 @@
  	os_free(wpa_s->ssids_from_scan_req);
  	os_free(wpa_s->last_scan_freqs);
  
-@@ -8314,8 +8316,6 @@
+@@ -8811,8 +8813,6 @@ int wpa_supplicant_remove_iface(struct w
  	struct wpa_supplicant *parent = wpa_s->parent;
  #endif /* CONFIG_MESH */
  

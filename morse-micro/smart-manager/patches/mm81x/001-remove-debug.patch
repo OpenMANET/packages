@@ -1,8 +1,8 @@
 --- a/src/SConscript
 +++ b/src/SConscript
-@@ -29,9 +29,8 @@ def find_sconscripts(start_dir):
- # all SConscript files in subdirectories.
- sconscript_files = find_sconscripts('modules')
+@@ -17,9 +17,8 @@ def get_git_desc():
+     return ver
+ 
  
 -env.Append(
 -    CFLAGS=["-fPIC", "-O2", "-Wall", "-Werror", '-DMORSE_VERSION=\\"' + get_git_desc() + '\\"']

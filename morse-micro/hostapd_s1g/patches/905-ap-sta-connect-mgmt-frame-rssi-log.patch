@@ -4,11 +4,9 @@ Date:   Tue Mar 31 18:48:54 2026 +1100
 
     AP/STA: log RSSI for auth and assoc management frames
 
-diff --git a/src/ap/drv_callbacks.c b/src/ap/drv_callbacks.c
-index 70177d22d..49eba43e1 100644
 --- a/src/ap/drv_callbacks.c
 +++ b/src/ap/drv_callbacks.c
-@@ -1671,6 +1671,14 @@ static void hostapd_notif_auth(struct hostapd_data *hapd,
+@@ -1731,6 +1731,14 @@ static void hostapd_notif_auth(struct ho
  	u8 resp_ies[2 + WLAN_AUTH_CHALLENGE_LEN];
  	size_t resp_ies_len = 0;
  
@@ -23,7 +21,7 @@ index 70177d22d..49eba43e1 100644
  	sta = ap_get_sta(hapd, rx_auth->peer);
  	if (!sta) {
  		sta = ap_sta_add(hapd, rx_auth->peer);
-@@ -2671,6 +2679,14 @@ void wpa_supplicant_event(void *ctx, enum wpa_event_type event,
+@@ -2735,6 +2743,14 @@ void wpa_supplicant_event(void *ctx, enu
  			}
  		}
  #endif /* CONFIG_IEEE80211BE */
@@ -38,11 +36,9 @@ index 70177d22d..49eba43e1 100644
  		hostapd_notif_assoc(hapd, data->assoc_info.addr,
  				    data->assoc_info.req_ies,
  				    data->assoc_info.req_ies_len,
-diff --git a/src/ap/ieee802_11.c b/src/ap/ieee802_11.c
-index 9be9c48de..1736bf857 100644
 --- a/src/ap/ieee802_11.c
 +++ b/src/ap/ieee802_11.c
-@@ -2958,14 +2958,14 @@ static void handle_auth(struct hostapd_data *hapd,
+@@ -3321,14 +3321,14 @@ static void handle_auth(struct hostapd_d
  	    mgmt->u.auth.variable[1] == WLAN_AUTH_CHALLENGE_LEN)
  		challenge = &mgmt->u.auth.variable[2];
  
@@ -60,7 +56,7 @@ index 9be9c48de..1736bf857 100644
  
  #ifdef CONFIG_NO_RC4
  	if (auth_alg == WLAN_AUTH_SHARED_KEY) {
-@@ -5584,23 +5584,25 @@ static void handle_assoc(struct hostapd_data *hapd,
+@@ -6114,23 +6114,25 @@ static void handle_assoc(struct hostapd_
  		capab_info = le_to_host16(mgmt->u.reassoc_req.capab_info);
  		listen_interval = le_to_host16(
  			mgmt->u.reassoc_req.listen_interval);
@@ -92,15 +88,12 @@ index 9be9c48de..1736bf857 100644
  		left = len - (IEEE80211_HDRLEN + sizeof(mgmt->u.assoc_req));
  		pos = mgmt->u.assoc_req.variable;
  	}
-diff --git a/src/drivers/driver.h b/src/drivers/driver.h
-index fa016c1a6..47d2bf48b 100644
 --- a/src/drivers/driver.h
 +++ b/src/drivers/driver.h
-@@ -6186,6 +6186,14 @@ union wpa_event_data {
- 		 */
- 		unsigned int freq;
+@@ -6527,6 +6527,14 @@ union wpa_event_data {
+ 		int reassoc;
  
-+		/**
+ 		/**
 +		 * ssi_signal - Signal strength in dBm of the received
 +		 *	association frame ((Re)Association Response in STA
 +		 *	mode or (Re)Association Request in AP mode/offload)
@@ -108,10 +101,11 @@ index fa016c1a6..47d2bf48b 100644
 +		 */
 +		int ssi_signal;
 +
- 		/**
- 		 * wmm_params - WMM parameters used in this association.
- 		 */
-@@ -6456,6 +6464,7 @@ union wpa_event_data {
++		/**
+ 		 * req_ies - (Re)Association Request IEs
+ 		 *
+ 		 * If the driver generates WPA/RSN IE, this event data must be
+@@ -6874,6 +6882,7 @@ union wpa_event_data {
  		u16 status_code;
  		const u8 *ies;
  		size_t ies_len;
@@ -119,7 +113,7 @@ index fa016c1a6..47d2bf48b 100644
  	} auth;
  
  	/**
-@@ -6511,6 +6520,12 @@ union wpa_event_data {
+@@ -6929,6 +6938,12 @@ union wpa_event_data {
  		 * reason_code - Connection failure reason code from the driver
  		 */
  		enum sta_connect_fail_reason_codes reason_code;
@@ -132,11 +126,9 @@ index fa016c1a6..47d2bf48b 100644
  	} assoc_reject;
  
  	struct timeout_event {
-diff --git a/src/drivers/driver_nl80211_event.c b/src/drivers/driver_nl80211_event.c
-index 10d1452dc..d6e4394cc 100644
 --- a/src/drivers/driver_nl80211_event.c
 +++ b/src/drivers/driver_nl80211_event.c
-@@ -198,10 +198,12 @@ static const char * nl80211_command_to_string(enum nl80211_commands cmd)
+@@ -200,10 +200,12 @@ static const char * nl80211_command_to_s
  
  
  static void mlme_event_auth(struct wpa_driver_nl80211_data *drv,
@@ -150,7 +142,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	if (!(drv->capa.flags & WPA_DRIVER_FLAGS_SME) &&
  	    drv->force_connect_cmd) {
-@@ -222,6 +224,9 @@ static void mlme_event_auth(struct wpa_driver_nl80211_data *drv,
+@@ -224,6 +226,9 @@ static void mlme_event_auth(struct wpa_d
  		return;
  	}
  
@@ -160,7 +152,7 @@ index 10d1452dc..d6e4394cc 100644
  	os_memcpy(drv->auth_bssid, mgmt->sa, ETH_ALEN);
  	os_memset(drv->auth_attempt_bssid, 0, ETH_ALEN);
  	os_memset(&event, 0, sizeof(event));
-@@ -234,6 +239,7 @@ static void mlme_event_auth(struct wpa_driver_nl80211_data *drv,
+@@ -236,6 +241,7 @@ static void mlme_event_auth(struct wpa_d
  		event.auth.ies = mgmt->u.auth.variable;
  		event.auth.ies_len = len - 24 - sizeof(mgmt->u.auth);
  	}
@@ -168,7 +160,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	wpa_supplicant_event(drv->ctx, EVENT_AUTH, &event);
  }
-@@ -260,13 +266,14 @@ static void nl80211_parse_wmm_params(struct nlattr *wmm_attr,
+@@ -262,13 +268,14 @@ static void nl80211_parse_wmm_params(str
  
  
  static void mlme_event_assoc(struct wpa_driver_nl80211_data *drv,
@@ -185,7 +177,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	if (!(drv->capa.flags & WPA_DRIVER_FLAGS_SME) &&
  	    drv->force_connect_cmd) {
-@@ -287,6 +294,9 @@ static void mlme_event_assoc(struct wpa_driver_nl80211_data *drv,
+@@ -289,6 +296,9 @@ static void mlme_event_assoc(struct wpa_
  		return;
  	}
  
@@ -195,7 +187,7 @@ index 10d1452dc..d6e4394cc 100644
  	status = le_to_host16(mgmt->u.assoc_resp.status_code);
  	if (status != WLAN_STATUS_SUCCESS) {
  		os_memset(&event, 0, sizeof(event));
-@@ -298,6 +308,7 @@ static void mlme_event_assoc(struct wpa_driver_nl80211_data *drv,
+@@ -300,6 +310,7 @@ static void mlme_event_assoc(struct wpa_
  				len - 24 - sizeof(mgmt->u.assoc_resp);
  		}
  		event.assoc_reject.status_code = status;
@@ -203,7 +195,7 @@ index 10d1452dc..d6e4394cc 100644
  
  		wpa_supplicant_event(drv->ctx, EVENT_ASSOC_REJECT, &event);
  		return;
-@@ -315,6 +326,7 @@ static void mlme_event_assoc(struct wpa_driver_nl80211_data *drv,
+@@ -317,6 +328,7 @@ static void mlme_event_assoc(struct wpa_
  		event.assoc_info.resp_ies_len =
  			len - 24 - sizeof(mgmt->u.assoc_resp);
  	}
@@ -211,7 +203,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	if (req_ie) {
  		event.assoc_info.req_ies = nla_data(req_ie);
-@@ -909,6 +921,7 @@ static void mlme_event_connect(struct wpa_driver_nl80211_data *drv,
+@@ -966,6 +978,7 @@ static void mlme_event_connect(struct wp
  			       struct nlattr *status,
  			       struct nlattr *addr, struct nlattr *req_ie,
  			       struct nlattr *resp_ie,
@@ -219,7 +211,7 @@ index 10d1452dc..d6e4394cc 100644
  			       struct nlattr *timed_out,
  			       struct nlattr *timeout_reason,
  			       struct nlattr *authorized,
-@@ -925,6 +938,7 @@ static void mlme_event_connect(struct wpa_driver_nl80211_data *drv,
+@@ -982,6 +995,7 @@ static void mlme_event_connect(struct wp
  	const u8 *ssid = NULL;
  	u16 status_code;
  	int ssid_len;
@@ -227,7 +219,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	if (drv->capa.flags & WPA_DRIVER_FLAGS_SME) {
  		/*
-@@ -939,6 +953,8 @@ static void mlme_event_connect(struct wpa_driver_nl80211_data *drv,
+@@ -996,6 +1010,8 @@ static void mlme_event_connect(struct wp
  	drv->connect_reassoc = 0;
  
  	status_code = status ? nla_get_u16(status) : WLAN_STATUS_SUCCESS;
@@ -236,7 +228,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	if (cmd == NL80211_CMD_CONNECT) {
  		wpa_printf(MSG_DEBUG,
-@@ -972,6 +988,7 @@ static void mlme_event_connect(struct wpa_driver_nl80211_data *drv,
+@@ -1029,6 +1045,7 @@ static void mlme_event_connect(struct wp
  			event.assoc_reject.resp_ies_len = nla_len(resp_ie);
  		}
  		event.assoc_reject.status_code = status_code;
@@ -244,7 +236,7 @@ index 10d1452dc..d6e4394cc 100644
  		event.assoc_reject.timed_out = timed_out != NULL;
  		if (timed_out && timeout_reason) {
  			enum nl80211_timeout_reason reason;
-@@ -1040,6 +1057,7 @@ static void mlme_event_connect(struct wpa_driver_nl80211_data *drv,
+@@ -1097,6 +1114,7 @@ static void mlme_event_connect(struct wp
  		event.assoc_info.resp_ies = nla_data(resp_ie);
  		event.assoc_info.resp_ies_len = nla_len(resp_ie);
  	}
@@ -252,7 +244,7 @@ index 10d1452dc..d6e4394cc 100644
  
  	event.assoc_info.freq = nl80211_get_assoc_freq(drv);
  	drv->first_bss->flink->freq = drv->assoc_freq;
-@@ -1744,11 +1762,11 @@ static void mlme_event(struct i802_bss *bss,
+@@ -1866,11 +1884,11 @@ static void mlme_event(struct i802_bss *
  
  	switch (cmd) {
  	case NL80211_CMD_AUTHENTICATE:
@@ -267,7 +259,7 @@ index 10d1452dc..d6e4394cc 100644
  		break;
  	case NL80211_CMD_DEAUTHENTICATE:
  		mlme_event_deauth_disassoc(drv, EVENT_DEAUTH,
-@@ -2858,6 +2876,7 @@ static void qca_nl80211_key_mgmt_auth(struct wpa_driver_nl80211_data *drv,
+@@ -3039,6 +3057,7 @@ static void qca_nl80211_key_mgmt_auth(st
  			   tb[QCA_WLAN_VENDOR_ATTR_ROAM_AUTH_BSSID],
  			   tb[QCA_WLAN_VENDOR_ATTR_ROAM_AUTH_REQ_IE],
  			   tb[QCA_WLAN_VENDOR_ATTR_ROAM_AUTH_RESP_IE],
@@ -275,7 +267,7 @@ index 10d1452dc..d6e4394cc 100644
  			   NULL, NULL,
  			   tb[QCA_WLAN_VENDOR_ATTR_ROAM_AUTH_AUTHORIZED],
  			   tb[QCA_WLAN_VENDOR_ATTR_ROAM_AUTH_KEY_REPLAY_CTR],
-@@ -4052,6 +4071,7 @@ static void do_process_drv_event(struct i802_bss *bss, int cmd,
+@@ -4280,6 +4299,7 @@ static void do_process_drv_event(struct
  				   tb[NL80211_ATTR_MAC],
  				   tb[NL80211_ATTR_REQ_IE],
  				   tb[NL80211_ATTR_RESP_IE],
@@ -283,11 +275,9 @@ index 10d1452dc..d6e4394cc 100644
  				   tb[NL80211_ATTR_TIMED_OUT],
  				   tb[NL80211_ATTR_TIMEOUT_REASON],
  				   NULL, NULL, NULL,
-diff --git a/wpa_supplicant/events.c b/wpa_supplicant/events.c
-index f6ca645f4..d4f13724a 100644
 --- a/wpa_supplicant/events.c
 +++ b/wpa_supplicant/events.c
-@@ -4420,7 +4420,9 @@ static void wpa_supplicant_event_assoc(struct wpa_supplicant *wpa_s,
+@@ -4661,7 +4661,9 @@ static void wpa_supplicant_event_assoc(s
  	wpa_s->sme.last_unprot_disconnect.sec = 0;
  #endif /* CONFIG_SME */
  
@@ -298,7 +288,7 @@ index f6ca645f4..d4f13724a 100644
  	if (wpa_s->current_ssid) {
  		/* When using scanning (ap_scan=1), SIM PC/SC interface can be
  		 * initialized before association, but for other modes,
-@@ -5864,6 +5866,7 @@ static void wpas_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -6092,6 +6094,7 @@ static void wpas_event_assoc_reject(stru
  				    union wpa_event_data *data)
  {
  	const u8 *bssid = data->assoc_reject.bssid;
@@ -306,7 +296,7 @@ index f6ca645f4..d4f13724a 100644
  	struct ieee802_11_elems elems;
  	struct ml_sta_link_info ml_info[MAX_NUM_MLD_LINKS];
  	const u8 *link_bssids[MAX_NUM_MLD_LINKS + 1];
-@@ -5873,6 +5876,7 @@ static void wpas_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -6101,6 +6104,7 @@ static void wpas_event_assoc_reject(stru
  
  	if (!bssid || is_zero_ether_addr(bssid))
  		bssid = wpa_s->pending_bssid;
@@ -314,7 +304,7 @@ index f6ca645f4..d4f13724a 100644
  #ifdef CONFIG_MBO
  	if (wpa_s->drv_flags & WPA_DRIVER_FLAGS_SME)
  		reject_bss = wpa_s->current_bss;
-@@ -5882,7 +5886,8 @@ static void wpas_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -6110,7 +6114,8 @@ static void wpas_event_assoc_reject(stru
  
  	if (data->assoc_reject.bssid)
  		wpa_msg(wpa_s, MSG_INFO, WPA_EVENT_ASSOC_REJECT
@@ -324,7 +314,7 @@ index f6ca645f4..d4f13724a 100644
  			MAC2STR(data->assoc_reject.bssid),
  			data->assoc_reject.status_code,
  			data->assoc_reject.timed_out ? " timeout" : "",
-@@ -5892,10 +5897,11 @@ static void wpas_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -6120,10 +6125,11 @@ static void wpas_event_assoc_reject(stru
  			data->assoc_reject.reason_code !=
  			STA_CONNECT_FAIL_REASON_UNSPECIFIED ?
  			" qca_driver_reason=" : "",
@@ -338,7 +328,7 @@ index f6ca645f4..d4f13724a 100644
  			data->assoc_reject.status_code,
  			data->assoc_reject.timed_out ? " timeout" : "",
  			data->assoc_reject.timeout_reason ? "=" : "",
-@@ -5904,7 +5910,8 @@ static void wpas_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -6132,7 +6138,8 @@ static void wpas_event_assoc_reject(stru
  			data->assoc_reject.reason_code !=
  			STA_CONNECT_FAIL_REASON_UNSPECIFIED ?
  			" qca_driver_reason=" : "",
@@ -348,11 +338,9 @@ index f6ca645f4..d4f13724a 100644
  	wpa_s->assoc_status_code = data->assoc_reject.status_code;
  	wpas_notify_assoc_status_code(wpa_s);
  
-diff --git a/wpa_supplicant/sme.c b/wpa_supplicant/sme.c
-index 1f0e05c77..341bb2116 100644
 --- a/wpa_supplicant/sme.c
 +++ b/wpa_supplicant/sme.c
-@@ -1688,7 +1688,8 @@ static int sme_external_ml_auth(struct wpa_supplicant *wpa_s,
+@@ -1712,7 +1712,8 @@ static int sme_external_ml_auth(struct w
  
  static int sme_sae_auth(struct wpa_supplicant *wpa_s, u16 auth_transaction,
  			u16 status_code, const u8 *data, size_t len,
@@ -362,7 +350,7 @@ index 1f0e05c77..341bb2116 100644
  {
  	int *groups;
  
-@@ -1846,9 +1847,10 @@ static int sme_sae_auth(struct wpa_supplicant *wpa_s, u16 auth_transaction,
+@@ -1889,9 +1890,10 @@ static int sme_sae_auth(struct wpa_suppl
  		const u8 *bssid = sa ? sa : wpa_s->pending_bssid;
  
  		wpa_msg(wpa_s, MSG_INFO, WPA_EVENT_AUTH_REJECT MACSTR
@@ -375,7 +363,7 @@ index 1f0e05c77..341bb2116 100644
  		return -2;
  	}
  
-@@ -2012,7 +2014,7 @@ void sme_external_auth_mgmt_rx(struct wpa_supplicant *wpa_s,
+@@ -2055,7 +2057,7 @@ void sme_external_auth_mgmt_rx(struct wp
  			wpa_s, le_to_host16(header->u.auth.auth_transaction),
  			le_to_host16(header->u.auth.status_code),
  			header->u.auth.variable,
@@ -384,7 +372,7 @@ index 1f0e05c77..341bb2116 100644
  		if (res < 0) {
  			/* Notify failure to the driver */
  			sme_send_external_auth_status(
-@@ -2045,6 +2047,7 @@ void sme_event_auth(struct wpa_supplicant *wpa_s, union wpa_event_data *data)
+@@ -2088,6 +2090,7 @@ void sme_event_auth(struct wpa_supplican
  {
  	struct wpa_ssid *ssid = wpa_s->current_ssid;
  	int ie_offset = 0;
@@ -392,7 +380,7 @@ index 1f0e05c77..341bb2116 100644
  
  	if (ssid == NULL) {
  		wpa_dbg(wpa_s, MSG_DEBUG, "SME: Ignore authentication event "
-@@ -2067,10 +2070,13 @@ void sme_event_auth(struct wpa_supplicant *wpa_s, union wpa_event_data *data)
+@@ -2110,10 +2113,13 @@ void sme_event_auth(struct wpa_supplican
  		return;
  	}
  
@@ -409,7 +397,7 @@ index 1f0e05c77..341bb2116 100644
  	wpa_hexdump(MSG_MSGDUMP, "SME: Authentication response IEs",
  		    data->auth.ies, data->auth.ies_len);
  
-@@ -2084,7 +2090,7 @@ void sme_event_auth(struct wpa_supplicant *wpa_s, union wpa_event_data *data)
+@@ -2127,7 +2133,7 @@ void sme_event_auth(struct wpa_supplican
  		res = sme_sae_auth(wpa_s, data->auth.auth_transaction,
  				   data->auth.status_code, data->auth.ies,
  				   data->auth.ies_len, 0, data->auth.peer,
@@ -418,7 +406,7 @@ index 1f0e05c77..341bb2116 100644
  		if (res < 0) {
  			wpas_connection_failed(wpa_s, wpa_s->pending_bssid,
  					       NULL);
-@@ -2121,11 +2127,13 @@ void sme_event_auth(struct wpa_supplicant *wpa_s, union wpa_event_data *data)
+@@ -2164,11 +2170,13 @@ void sme_event_auth(struct wpa_supplican
  			}
  		}
  		wpa_msg(wpa_s, MSG_INFO, WPA_EVENT_AUTH_REJECT MACSTR
@@ -434,7 +422,7 @@ index 1f0e05c77..341bb2116 100644
  		os_free(ie_txt);
  
  #ifdef CONFIG_FILS
-@@ -2956,14 +2964,18 @@ void sme_event_assoc_reject(struct wpa_supplicant *wpa_s,
+@@ -3007,14 +3015,18 @@ void sme_event_assoc_reject(struct wpa_s
  {
  	const u8 *bssid;
  

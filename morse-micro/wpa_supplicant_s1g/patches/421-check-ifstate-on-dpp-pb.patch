@@ -1,8 +1,6 @@
-diff --git a/src/ap/dpp_hostapd.c b/src/ap/dpp_hostapd.c
-index 4358761d7..2f36f44dc 100644
 --- a/src/ap/dpp_hostapd.c
 +++ b/src/ap/dpp_hostapd.c
-@@ -4057,7 +4057,7 @@ int hostapd_dpp_push_button(struct hostapd_data *hapd, const char *cmd)
+@@ -4114,7 +4114,7 @@ int hostapd_dpp_push_button(struct hosta
  {
  	struct hapd_interfaces *ifaces = hapd->iface->interfaces;
  

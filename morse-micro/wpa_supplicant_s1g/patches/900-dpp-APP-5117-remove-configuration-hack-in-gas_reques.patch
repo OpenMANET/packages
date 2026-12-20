@@ -19,11 +19,9 @@ For details, see SW-16596.
  src/ap/dpp_hostapd.c | 55 --------------------------------------------
  1 file changed, 55 deletions(-)
 
-diff --git a/src/ap/dpp_hostapd.c b/src/ap/dpp_hostapd.c
-index 4358761d7..e2388cc75 100644
 --- a/src/ap/dpp_hostapd.c
 +++ b/src/ap/dpp_hostapd.c
-@@ -3152,12 +3152,6 @@ hostapd_dpp_gas_req_handler(struct hostapd_data *hapd, const u8 *sa,
+@@ -3223,12 +3223,6 @@ hostapd_dpp_gas_req_handler(struct hosta
  {
  	struct dpp_authentication *auth = hapd->dpp_auth;
  	struct wpabuf *resp;
@@ -35,8 +33,8 @@ index 4358761d7..e2388cc75 100644
 -#endif /* CONFIG_SAE */
  
  	wpa_printf(MSG_DEBUG, "DPP: GAS request from " MACSTR, MAC2STR(sa));
- 	if (!auth || (!auth->auth_success && !auth->reconfig_success) ||
-@@ -3197,55 +3191,6 @@ hostapd_dpp_gas_req_handler(struct hostapd_data *hapd, const u8 *sa,
+ 	eloop_cancel_timeout(hostapd_gas_req_wait, hapd, NULL);
+@@ -3269,55 +3263,6 @@ hostapd_dpp_gas_req_handler(struct hosta
  	wpa_msg(hapd->msg_ctx, MSG_INFO, DPP_EVENT_CONF_REQ_RX "src=" MACSTR,
  		MAC2STR(sa));
  
@@ -90,8 +88,5 @@ index 4358761d7..e2388cc75 100644
 -	}
 -
  	resp = dpp_conf_req_rx(auth, query, query_len);
- 	if (!resp)
+ 	if (!resp) {
  		wpa_msg(hapd->msg_ctx, MSG_INFO, DPP_EVENT_CONF_FAILED);
--- 
-2.34.1
-
