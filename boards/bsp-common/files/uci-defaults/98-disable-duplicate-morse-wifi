@@ -2,49 +2,44 @@
 . /lib/functions.sh
 
 # Fix wireless configurations for Morse devices
-# Remove duplicate wifi-device sections based on path and type
-# When duplicates are found (same path), keep only the 'morse' type
+# Remove a non-Morse wifi-device that has the same path as a Morse one (the
+# same HaLow chip, also detected by another driver), with its interfaces.
+#
+# Non-Morse devices that only share a path with each other are kept:
+# OpenWrt 25.12's mac80211 detection writes one wifi-device per radio, all
+# with the same path, for a phy that reports several radios.
 
+MORSE_PATHS=""
 DEVICES_TO_REMOVE=""
 
-# Collect all device paths and types
-collect_device_info() {
+# Collect the paths of all Morse devices
+collect_morse_path() {
 	local device_config="$1"
 	local type path
 
 	config_get type "$device_config" type
 	config_get path "$device_config" path
 
-	# Skip if no path is set
+	[ "$type" = "morse" ] || return 0
 	[ -n "$path" ] || return 0
 
-	# Store device info: path|type|device_name
-	DEVICE_INFO="${DEVICE_INFO}${path}|${type}|${device_config}
+	MORSE_PATHS="${MORSE_PATHS}${path}
 "
 }
 
-# Find and mark duplicates for removal
-find_duplicates() {
-	local current_path current_type current_device
-	local check_path check_type check_device
+# Mark a non-Morse device for removal if a Morse device has its path
+find_duplicate() {
+	local device_config="$1"
+	local type path
 
-	# Process each device entry
-	echo "$DEVICE_INFO" | while IFS='|' read -r current_path current_type current_device; do
-		[ -n "$current_path" ] || continue
+	config_get type "$device_config" type
+	config_get path "$device_config" path
 
-		# Check if this path appears multiple times
-		echo "$DEVICE_INFO" | while IFS='|' read -r check_path check_type check_device; do
-			[ -n "$check_path" ] || continue
+	[ "$type" != "morse" ] || return 0
+	[ -n "$path" ] || return 0
 
-			# If same path but different device name
-			if [ "$current_path" = "$check_path" ] && [ "$current_device" != "$check_device" ]; then
-				# If current device is NOT morse, mark it for removal
-				if [ "$current_type" != "morse" ]; then
-					echo "$current_device"
-				fi
-			fi
-		done
-	done | sort -u
+	printf '%s' "$MORSE_PATHS" | grep -qxF "$path" || return 0
+	DEVICES_TO_REMOVE="$DEVICES_TO_REMOVE $device_config"
 }
 
 remove_wifi_iface_by_device() {
@@ -62,12 +57,8 @@ remove_wifi_iface_by_device() {
 # Load wireless configuration
 config_load wireless
 
-# Collect all device information
-DEVICE_INFO=""
-config_foreach collect_device_info wifi-device
-
-# Find devices to remove (non-morse duplicates)
-DEVICES_TO_REMOVE=$(find_duplicates)
+config_foreach collect_morse_path wifi-device
+[ -n "$MORSE_PATHS" ] && config_foreach find_duplicate wifi-device
 
 # Remove duplicate devices and their associated interfaces
 for device in $DEVICES_TO_REMOVE; do
