@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mm8108-firmware
-PKG_RELEASE=1
+PKG_RELEASE=2
 
 PKG_VERSION:=2.2.3
 
@@ -30,6 +30,7 @@ define Package/mm8108-firmware
   CATEGORY:=Firmware
   URL:=$(PKG_SOURCE_URL)
   TITLE:=Morse Micro mm8108 WIFI HaLow firmware
+  DEPENDS:=+morse-board-config
 endef
 
 define Build/Compile
@@ -38,10 +39,9 @@ endef
 define Package/mm8108-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/morse
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/firmware/mm8108b2-rl.bin $(1)/lib/firmware/morse
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/bcf/morsemicro/bcf_mm8108_m20_us.bin $(1)/lib/firmware/morse
-	ln -s bcf_mm8108_m20_us.bin $(1)/lib/firmware/morse/bcf_boardtype_0808.bin
-	# Use the M20-US BCF from the pinned 2.2 firmware release.
-	# Generic BCFs remain owned by the pinned morse-board-config package.
+	# The BCFs, including bcf_mm8108_m20_us.bin and bcf_boardtype_0808.bin,
+	# come from morse-board-config 2.2.3 (same bytes as this release's).
+	# apk refuses two packages that install the same file.
 endef
 
 $(eval $(call BuildPackage,mm8108-firmware))
