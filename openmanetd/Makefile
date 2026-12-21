@@ -2,16 +2,16 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanetd
 
-PKG_RELEASE:=2
+PKG_RELEASE:=1
 
 # APK needs a numeric version, so openmanetd is pinned to a commit of main.
 # With PKG_VERSION unset, include/download.mk makes it <date>~<commit>.
 # To update: set the commit and its date, then regenerate PKG_MIRROR_HASH.
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd.git
-PKG_SOURCE_DATE:=2026-12-05
-PKG_SOURCE_VERSION:=5ea9af067da2f95bc59ffa2aa4661845375f6a15
-PKG_MIRROR_HASH:=ec36b828578126b669938cba2588d02f9aef878b39560f6c9db00cc58f0386ba
+PKG_SOURCE_DATE:=2026-12-20
+PKG_SOURCE_VERSION:=0ef9c17ae5fc2ba3c54844423c79aa43052e7abc
+PKG_MIRROR_HASH:=652518247986db32067bce390bbdf36232b2b48ff0ff64d47d5f75a74450323f
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Corey Wagehoft
