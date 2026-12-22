@@ -1,0 +1,48 @@
+From: Corey Wagehoft
+Subject: [PATCH] api/nl80211.h: give the S1G names the 6.12 kernel's numbers
+
+010-morse-s1g.patch appends four S1G attributes and one command to this
+copy of nl80211.h, which gives them the numbers they had in Morse's 6.6
+kernel: 334 to 337 and command 156. The kernel OpenMANET 1.10 builds
+(backports 6.18 plus the S1G response indication patch) uses 339, 340,
+345, 358 and command 163; there 334 to 338 and 156 are other things.
+
+No code in iwinfo uses the five names, so nothing changes at run time
+apart from NL80211_ATTR_MAX and NL80211_CMD_MAX, which become the
+kernel's 358 and 163. Set the numbers so that code written against this
+header later talks to the kernel about the right attributes.
+
+---
+--- a/api/nl80211.h
++++ b/api/nl80211.h
+@@ -1590,7 +1590,8 @@
+ 
+ 	NL80211_CMD_SET_TID_TO_LINK_MAPPING,
+ 
+-	NL80211_CMD_SET_S1G_RI,
++	/* value used by the OpenMANET 6.12 kernel, see the attributes */
++	NL80211_CMD_SET_S1G_RI = 163,
+ 
+ 	/* add new commands above here */
+ 
+@@ -3451,12 +3452,17 @@
+ 
+ 	NL80211_ATTR_VIF_RADIO_MASK,
+ 
+-	NL80211_ATTR_S1G_LONG_BEACON_PERIOD,
++	/*
++	 * The values below are the ones the OpenMANET 6.12 kernel (backports
++	 * 6.18 with the S1G response indication patch) uses. The attributes
++	 * that lie between them are not listed in this copy of the header.
++	 */
++	NL80211_ATTR_S1G_LONG_BEACON_PERIOD = 339,
+ 	NL80211_ATTR_S1G_SHORT_BEACON,
+ 
+-	NL80211_ATTR_S1G_PRIMARY_2MHZ,
++	NL80211_ATTR_S1G_PRIMARY_2MHZ = 345,
+ 
+-	NL80211_ATTR_S1G_RI_FRAME_TYPE,
++	NL80211_ATTR_S1G_RI_FRAME_TYPE = 358,
+ 
+ 	/* add attributes here, update the policy in nl80211.c */
+ 

@@ -11,6 +11,8 @@
 # - 011: no width or htmode for an unknown HaLow channel.
 # - 012: the nl80211 noise lookup compares the survey frequency in kHz,
 #   the unit 010 uses, so non-HaLow radios report their noise again.
+# - 013: the S1G names 010 adds to api/nl80211.h get the numbers of the
+#   6.12 kernel (339, 340, 345, 358, command 163); no code uses them yet.
 # - 100: 1.9's multi-radio patch, which keeps Morse's hostapd config path.
 # - 101: the hostapd config lookup falls back to netifd-morse's
 #   per-interface file, so a HaLow AP's encryption shows again.
@@ -22,7 +24,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=libiwinfo
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL=$(PROJECT_GIT)/project/iwinfo.git
