@@ -35,8 +35,10 @@ for radio in radio0 radio1; do
 	uci -q set wireless.default_"$radio".disabled='0'
 	uci -q set wireless.default_"$radio".ssid='openmanet'
 	uci -q set wireless.default_"$radio".key='openmanet'
-	# Morse's 95-morse-wireless-defaults set psk2 here on 1.9, but it skips
-	# the 25.12 template. A HaLow interface keeps its own (SAE) setting.
+	# Morse's 95-morse-wireless-defaults sets psk2 here, as on 1.9 (the
+	# firmware's board patch 0021 makes it handle the 25.12 template). Set
+	# it here too, so the result does not depend on that script. A HaLow
+	# interface keeps its own (SAE) setting.
 	[ "$type" = "mac80211" ] &&
 		uci -q set wireless.default_"$radio".encryption='psk2'
 done
