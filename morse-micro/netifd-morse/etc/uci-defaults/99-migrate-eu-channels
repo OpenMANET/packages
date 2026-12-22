@@ -7,7 +7,7 @@
 
 [ "$(uci -q get system.@system[0].morse_regdb_migrated)" = 2.15.0 ] && exit 0
 
-if [ -f /sysupgrade.tgz ]; then
+if [ -f /sysupgrade.tgz ] || [ -f /tmp/sysupgrade.tar ]; then
 	/usr/libexec/morse-regdb-migrate
 else
 	uci -q set system.@system[0].morse_regdb_migrated=2.15.0
