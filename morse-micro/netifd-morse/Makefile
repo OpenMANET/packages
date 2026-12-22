@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=netifd-morse
-PKG_RELEASE=9
+PKG_RELEASE=10
 
 PKG_LICENSE:=GPLv2
 PKG_LICENSE_FILES:=
@@ -40,8 +40,11 @@ define Package/netifd-morse/install
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/ieee80211
+	$(INSTALL_DIR) $(1)/etc/init.d
 	$(CP) ./lib/* $(1)/lib/
 	$(INSTALL_BIN) ./usr/libexec/rpcd/* $(1)/usr/libexec/rpcd/
+	$(INSTALL_BIN) ./usr/libexec/morse-regdb-migrate $(1)/usr/libexec/
+	$(INSTALL_BIN) ./etc/init.d/morse-regdb-migrate $(1)/etc/init.d/
 	$(CP) ./etc/uci-defaults/* $(1)/etc/uci-defaults/
 	$(CP) ./etc/hotplug.d/ieee80211/* $(1)/etc/hotplug.d/ieee80211/
 endef

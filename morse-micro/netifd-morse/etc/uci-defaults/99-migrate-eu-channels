@@ -1,134 +1,16 @@
 #!/bin/sh
 # Move HaLow settings that morse-regdb v2.15.0 no longer has to valid ones.
+# See /usr/libexec/morse-regdb-migrate.
 #
-# OpenMANET: widened from Morse's EU-only script of the same name. Compared
-# with morse-regdb v2.7.0 (OpenMANET 1.9 and earlier), v2.15.0:
-# - drops 2 MHz channels 2 and 6 in all CEPT countries (EU, GB, DE, FR ...);
-# - drops country FL, a wrong code for Liechtenstein, and adds LI;
-# - renumbers KR (every channel moved 0.5 MHz), AR and CO (new channel plan);
-# - drops SG channels 7, 9, 10 and 11, and gives 38, 40 and 42 new widths;
-# - drops op classes in all of these countries.
-# Every other country keeps all of its v2.7.0 rows unchanged.
-#
-# Without this, netifd-morse finds no regulatory data for such a setting and
-# leaves HaLow down, or silently runs on another width and frequency.
-#
-# A numeric channel that is lost or renumbered moves to the country's default
-# channel: the middle channel of the configured width (s1g_chanbw) if the
-# country still has that width, otherwise of its widest one. channel=auto
-# stays auto. A stale op_class or width is dropped.
-#
-# The config is migrated once: system.@system[0].morse_regdb_migrated
-# records it, so later upgrades don't move channels that are already valid.
+# Only a config carried over by sysupgrade can predate v2.15.0. A fresh
+# install's config is marked as migrated without changes.
 
-. /lib/functions.sh
-. /lib/functions/morse.sh
+[ "$(uci -q get system.@system[0].morse_regdb_migrated)" = 2.15.0 ] && exit 0
 
-LOGTAG="migrate-regdb-channels"
-MIGRATED_VERSION=2.15.0
-
-_regdb_valid() {
-	# Same lookup as netifd-morse's setup, in a subshell: _get_regulatory
-	# sets globals, and keeps auto_channel from an earlier call.
-	(
-		unset auto_channel
-		_get_regulatory "$1" "$2" "$3" "$4" "$5"
-	) > /dev/null 2>&1
-}
-
-migrate_regdb_device() {
-	local section="$1"
-	local type country channel s1g_chanbw op_class s1g_chzn
-	local renumbered=0 bw new_channel new_freq new_op_class
-
-	config_get type "$section" type
-	[ "$type" = morse ] || return 0
-
-	config_get country "$section" country
-	config_get channel "$section" channel
-	config_get s1g_chanbw "$section" s1g_chanbw
-	config_get op_class "$section" op_class
-	config_get s1g_chzn "$section" s1g_chzn
-
-	if [ "$country" = FL ]; then
-		country=LI
-		uci -q set "wireless.$section.country"=LI
-		logger -t "$LOGTAG" "$section: country FL is now LI"
-	fi
-
-	case "$country" in
-		AL|AT|BA|BE|BG|CH|CY|CZ|DE|DK|EE|ES|EU|FI|FR|GB|GR|HR|HU|IE|IS|IT|LI) ;;
-		LT|LU|LV|MD|MK|MT|NL|NO|PL|PT|RO|SE|SI|SK|TR) ;;
-		AR|CO|KR) renumbered=1 ;;
-		SG)
-			case "$channel" in
-				7|9|10|11|38|40|42) renumbered=1 ;;
-			esac
-			;;
-		*) return 0 ;;
-	esac
-
-	case "$channel" in
-		""|0|auto)
-			_regdb_valid "$country" "$channel" "$s1g_chanbw" "$op_class" "$s1g_chzn" && return 0
-			if [ -n "$op_class" ] &&
-				_regdb_valid "$country" "$channel" "$s1g_chanbw" "" "$s1g_chzn"; then
-				uci -q delete "wireless.$section.op_class"
-				logger -t "$LOGTAG" "$section: dropped op_class $op_class, which $country no longer has"
-				return 0
-			fi
-			uci -q delete "wireless.$section.s1g_chanbw"
-			uci -q delete "wireless.$section.op_class"
-			uci -q delete "wireless.$section.s1g_prim_chwidth"
-			uci -q delete "wireless.$section.s1g_prim_1mhz_chan_index"
-			logger -t "$LOGTAG" "$section: auto channel; dropped width ${s1g_chanbw:-unset} and op_class ${op_class:-unset}, which $country no longer has"
-			return 0
-			;;
-	esac
-
-	if [ "$renumbered" = 0 ]; then
-		_regdb_valid "$country" "$channel" "$s1g_chanbw" "$op_class" "$s1g_chzn" && return 0
-		if [ -n "$op_class" ] &&
-			_regdb_valid "$country" "$channel" "$s1g_chanbw" "" "$s1g_chzn"; then
-			uci -q delete "wireless.$section.op_class"
-			logger -t "$LOGTAG" "$section: dropped op_class $op_class, which $country no longer has"
-			return 0
-		fi
-	fi
-
-	# Lost or renumbered: move to the default channel.
-	bw="$s1g_chanbw"
-	if [ -z "$bw" ] ||
-		! _get_s1g_default_channel new_channel new_freq new_op_class "$country" "$bw" "" "$s1g_chzn"; then
-		bw=
-		new_channel=
-		_get_s1g_default_bandwidth bw "$country" "$s1g_chzn" &&
-			_get_s1g_default_channel new_channel new_freq new_op_class "$country" "$bw" "" "$s1g_chzn"
-	fi
-
-	if [ -n "$new_channel" ]; then
-		uci -q set "wireless.$section.channel"="$new_channel"
-		logger -t "$LOGTAG" "$section: $country channel $channel moved to default channel $new_channel ($bw MHz, $new_freq MHz)"
-	else
-		uci -q set "wireless.$section.channel"=auto
-		logger -t "$LOGTAG" "$section: $country channel $channel moved to auto"
-	fi
-
-	uci -q delete "wireless.$section.s1g_chanbw"
-	uci -q delete "wireless.$section.op_class"
-	uci -q delete "wireless.$section.s1g_prim_chwidth"
-	uci -q delete "wireless.$section.s1g_prim_1mhz_chan_index"
-}
-
-[ "$(uci -q get system.@system[0].morse_regdb_migrated)" = "$MIGRATED_VERSION" ] && exit 0
-
-# Only a config carried over by sysupgrade can predate v2.15.0.
 if [ -f /sysupgrade.tgz ]; then
-	config_load wireless
-	config_foreach migrate_regdb_device wifi-device
-	uci commit wireless
+	/usr/libexec/morse-regdb-migrate
+else
+	uci -q set system.@system[0].morse_regdb_migrated=2.15.0
+	uci commit system
 fi
-
-uci -q set system.@system[0].morse_regdb_migrated="$MIGRATED_VERSION"
-uci commit system
 exit 0

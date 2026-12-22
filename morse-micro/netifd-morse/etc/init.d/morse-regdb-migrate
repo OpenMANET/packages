@@ -1,0 +1,14 @@
+#!/bin/sh /etc/rc.common
+# OpenMANET: migrate a HaLow config restored from an older backup.
+#
+# The uci-defaults script 99-migrate-eu-channels handles a sysupgrade and
+# marks every config it sees. A backup from OpenMANET 1.9 or earlier, restored
+# later, brings back a system config without that mark, so migrate it here
+# before the network starts.
+
+START=19
+
+boot() {
+	[ "$(uci -q get system.@system[0].morse_regdb_migrated)" = 2.15.0 ] && return 0
+	/usr/libexec/morse-regdb-migrate
+}
