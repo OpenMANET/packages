@@ -9,7 +9,11 @@
 # - 010: MorseMicro/iwinfo 20baf99c (S1G, the dot11ah backend) merged into
 #   fddb8642, with two Morse bugs fixed (RSNXE fallthrough, kHz fallback).
 # - 011: no width or htmode for an unknown HaLow channel.
+# - 012: the nl80211 noise lookup compares the survey frequency in kHz,
+#   the unit 010 uses, so non-HaLow radios report their noise again.
 # - 100: 1.9's multi-radio patch, which keeps Morse's hostapd config path.
+# - 101: the hostapd config lookup falls back to netifd-morse's
+#   per-interface file, so a HaLow AP's encryption shows again.
 # - ABI 20261219: Morse changes struct iwinfo_ops, so this library must not
 #   satisfy packages built against stock libiwinfo.
 # - The iwinfo package installs the C CLI whatever WIFI_SCRIPTS_UCODE is:
