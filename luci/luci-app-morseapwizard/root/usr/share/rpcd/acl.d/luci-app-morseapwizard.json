@@ -4,12 +4,12 @@
 		"read": {
 			"ubus": {
 				"file": [ "read" ],
-				"luci-rpc": ["getBuiltinEthernetPorts"],
+				"luci-rpc": ["getBuiltinEthernetPorts"]
 			}
 		},
 		"write": {
 			"ubus": {
-				"file": [ "write", "exec" ],
+				"file": [ "write", "exec" ]
 			},
 			"uci": [ "dhcp", "firewall", "network", "wireless", "system", "prplmesh", "mesh11sd" ]
 		}
