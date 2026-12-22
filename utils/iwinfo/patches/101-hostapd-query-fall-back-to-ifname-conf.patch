@@ -1,0 +1,48 @@
+From: Corey Wagehoft
+Subject: [PATCH] nl80211: fall back to the per-interface hostapd config
+
+100-multi_radio.patch reads /var/run/hostapd-<phy>.<radio>.conf when
+the kernel reports a radio for the interface, and otherwise
+/var/run/hostapd-<phy>-<ifname>.conf. With backports 6.18 every vif
+carries NL80211_ATTR_VIF_RADIO_MASK, and the Morse driver sets
+n_radio = 1 for mac80211 6.17 and later, so a HaLow AP always gets
+radio 0. netifd-morse writes one hostapd-<phy>-<ifname>.conf per AP
+and no per-radio file, so the lookup found nothing and the AP's
+encryption showed as unknown.
+
+Try the per-radio file first, then the per-interface file, then the
+per-phy file. Radios whose scripts write a per-radio or per-phy file
+behave as before.
+
+---
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -967,7 +967,7 @@
+ 	va_list ap, ap_cur;
+ 	char *phy, *search, *dest, *key, *val, buf[128];
+ 	int len, found = 0, match = 1;
+-	FILE *fp;
++	FILE *fp = NULL;
+ 
+ 	if (nl80211_get_if_data(ifname, &data))
+ 		return 0;
+@@ -980,12 +980,15 @@
+ 	if (!phy)
+ 		return 0;
+ 
+-	if (data.radio_idx >= 0)
++	if (data.radio_idx >= 0) {
+ 		snprintf(buf, sizeof(buf), "/var/run/hostapd-%s.%d.conf", phy, data.radio_idx);
+-	else
+-		snprintf(buf, sizeof(buf), "/var/run/hostapd-%s-%s.conf", phy, ifname);
++		fp = fopen(buf, "r");
++	}
+ 
+-	fp = fopen(buf, "r");
++	if (!fp) {
++		snprintf(buf, sizeof(buf), "/var/run/hostapd-%s-%s.conf", phy, ifname);
++		fp = fopen(buf, "r");
++	}
+ 
+ 	if (!fp) {
+ 		snprintf(buf, sizeof(buf), "/var/run/hostapd-%s.conf", phy);
