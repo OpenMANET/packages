@@ -700,11 +700,13 @@ td>.ifacebadge,
   background-color: #896565
 }
 
-.uci-dialog .cbi-section .uci-change-list+.right .btn {
+.uci-dialog .cbi-section .uci-change-list+.right .btn,
+.uci-dialog .cbi-section .uci-change-list+.button-row .btn {
   color: #ccc
 }
 
-.uci-dialog .cbi-section .uci-change-list+.right .cbi-button {
+.uci-dialog .cbi-section .uci-change-list+.right .cbi-button,
+.uci-dialog .cbi-section .uci-change-list+.button-row .cbi-button {
   border: 1px solid #3c3c3c !important
 }
 

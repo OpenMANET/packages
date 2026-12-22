@@ -2832,7 +2832,8 @@ body.modal-overlay-active #modal_overlay {
 }
 
 .right,
-.right::before {
+.right::before,
+.modal .button-row {
   text-align: right !important;
 }
 
@@ -3095,7 +3096,8 @@ td > .ifacebadge,
       overflow: auto;
     }
 
-    .uci-change-list + .right {
+    .uci-change-list + .right,
+    .uci-change-list + .button-row {
       .btn {
         color: #333;
       }
