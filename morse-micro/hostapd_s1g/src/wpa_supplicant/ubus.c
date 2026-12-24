@@ -281,10 +281,11 @@ static bool wpas_ubus_dpp_is_pb(struct wpa_supplicant *wpa_s)
 }
 
 #ifdef CONFIG_DPP
-void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s,
+void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s, bool pb,
 				 const char *status, const u8 *peer_mac)
 {
-	const char *event;
+	if (!ctx)
+		return;
 
 	blob_buf_init(&b, 0);
 
@@ -293,21 +294,7 @@ void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s,
 	if (peer_mac)
 		blobmsg_add_macaddr(&b, "peer_mac", peer_mac);
 
-	event = wpas_ubus_dpp_is_pb(wpa_s) ? "dpp.pb.result" : "dpp.qr.result";
-	ubus_send_event(ctx, event, b.head);
-}
-
-void wpas_ubus_notify_dpp_conf_failed(struct wpa_supplicant *wpa_s)
-{
-	const char *event;
-
-	blob_buf_init(&b, 0);
-
-	blobmsg_add_string(&b, "ifname", wpa_s->ifname);
-
-	event = wpas_ubus_dpp_is_pb(wpa_s) ? "dpp.pb.conf_failed" :
-		"dpp.qr.conf_failed";
-	ubus_send_event(ctx, event, b.head);
+	ubus_send_event(ctx, pb ? "dpp.pb.result" : "dpp.qr.result", b.head);
 }
 
 void wpas_ubus_notify_dpp_conf_received(struct wpa_supplicant *wpa_s,

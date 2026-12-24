@@ -32,9 +32,8 @@ void wpas_ubus_notify(struct wpa_supplicant *wpa_s, const struct wps_credential 
 #endif
 
 #ifdef CONFIG_DPP
-void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s,
+void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s, bool pb,
 				 const char *status, const u8 *peer_mac);
-void wpas_ubus_notify_dpp_conf_failed(struct wpa_supplicant *wpa_s);
 void wpas_ubus_notify_dpp_conf_received(struct wpa_supplicant *wpa_s, const struct dpp_config_obj *conf);
 #endif
 
@@ -62,12 +61,8 @@ static inline void wpas_ubus_notify(struct wpa_supplicant *wpa_s, const struct w
 }
 
 static inline void wpas_ubus_notify_dpp_result(struct wpa_supplicant *wpa_s,
-					       const char *status,
+					       bool pb, const char *status,
 					       const u8 *peer_mac)
-{
-}
-
-static inline void wpas_ubus_notify_dpp_conf_failed(struct wpa_supplicant *wpa_s)
 {
 }
 

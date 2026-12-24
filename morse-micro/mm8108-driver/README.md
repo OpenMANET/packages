@@ -1,4 +1,4 @@
-# Morse MM8108 driver 2.2.3
+# Morse MM8108 driver 2.3.1
 
 `kmod-mm8108` is the normal MM8108 driver on this branch. It builds USB and
 SDIO support into `morse.ko`, including dot11ah. There is no separate shim

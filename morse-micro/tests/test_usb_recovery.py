@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the patched USB transfer functions with a simulated completion callback.
 
-Usage: python3 test_usb_recovery.py /path/to/prepared/mm8108-driver-2.2.3
+Usage: python3 test_usb_recovery.py /path/to/prepared/mm8108-driver-2.3.1
 """
 import pathlib
 import subprocess

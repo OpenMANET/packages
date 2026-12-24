@@ -1,4 +1,4 @@
-Subject: Preserve OpenMANET radio and SPI board integration on MM6108 2.2.2
+Subject: Preserve OpenMANET radio and SPI board integration on MM6108 2.3.0
 
 Rebase regulatory discovery, AP/STA, VIF, channel flag, SPI timing and
 optional FEM GPIO support. Use device-managed FEM GPIO ownership in SPI
@@ -6,10 +6,9 @@ probe so failed probes and removal release it without double-free.
 Keep upstream bus probe ordering for disabled SDIO/USB frontends.
 
 diff --git a/firmware.c b/firmware.c
-index c570640..7e95226 100644
 --- a/firmware.c
 +++ b/firmware.c
-@@ -528,6 +528,8 @@ static int add_fallback_regdoms_to_buffer(struct morse *mors,
+@@ -528,6 +528,8 @@
  static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
  			  unsigned int bcf_address)
  {
@@ -18,7 +17,7 @@ index c570640..7e95226 100644
  	int i = 0;
  	int ret = 0;
  	morse_elf_ehdr ehdr;
-@@ -567,6 +569,7 @@ static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
+@@ -567,6 +569,7 @@
  
  	sh_strs = (const char *)bcf->data + sh_strtab.sh_offset;
  
@@ -26,7 +25,7 @@ index c570640..7e95226 100644
  	mors->regdoms.count = 0;
  	if (test_bit(MORSE_STATE_FLAG_REGDOM_SET_BY_OTP, &mors->state_flags)) {
  		/* If OTP set, just report this (even if BCF does not define
-@@ -623,6 +626,11 @@ static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
+@@ -623,6 +626,11 @@
  				goto exit;
  		}
  
@@ -38,7 +37,7 @@ index c570640..7e95226 100644
  		if ((strncmp(regdom_cc, mors->country, 2) == 0) && regdom_len < 0) {
  			ret = copy_bcf_section(bcf, bcf_buf + config_len, shdr,
  					       bcf_buf_len - config_len);
-@@ -667,10 +675,31 @@ static int morse_bcf_load(struct morse *mors, const struct firmware *bcf,
+@@ -667,10 +675,31 @@
  		}
  	}
  
@@ -74,10 +73,9 @@ index c570640..7e95226 100644
  
  	if ((config_len + regdom_len) > bcf_buf_len) {
 diff --git a/hw.c b/hw.c
-index 6b80f0a..248721b 100644
 --- a/hw.c
 +++ b/hw.c
-@@ -43,6 +43,10 @@ module_param(reattach_hw, bool, 0644);
+@@ -44,6 +44,10 @@
  MODULE_PARM_DESC(reattach_hw,
  	"Do not reset hardware state during module exit, attempt to reattach during module init");
  
@@ -88,9 +86,9 @@ index 6b80f0a..248721b 100644
  static const struct morse_chip_series *chip_series[] = {
  	&mm61xx_chip_series,
  	&mm81xx_chip_series,
-@@ -938,3 +942,45 @@ int morse_hw_coredump_if_stopped(struct morse *mors)
- 
- 	return ret;
+@@ -1096,3 +1100,45 @@
+ 	}
+ 	mors->traffic_control.watchdog_blocked = want_blocked;
  }
 +
 +int morse_4v3_fem_init(struct morse *mors)
@@ -135,10 +133,9 @@ index 6b80f0a..248721b 100644
 +}
 +
 diff --git a/hw.h b/hw.h
-index 7907633..9d62818 100644
 --- a/hw.h
 +++ b/hw.h
-@@ -301,6 +301,7 @@ struct morse_gpios {
+@@ -313,6 +313,7 @@
  	int wake;
  	int busy;
  	int spi_irq;
@@ -146,7 +143,7 @@ index 7907633..9d62818 100644
  };
  
  struct morse_hw_cfg {
-@@ -842,4 +843,8 @@ void morse_hw_clear_aon(struct morse *mors);
+@@ -904,4 +905,8 @@
   */
  int morse_hw_coredump_if_stopped(struct morse *mors);
  
@@ -156,10 +153,9 @@ index 7907633..9d62818 100644
 +
  #endif /* !_MORSE_HW_H_ */
 diff --git a/mac.c b/mac.c
-index aedfef5..c5dce1b 100644
 --- a/mac.c
 +++ b/mac.c
-@@ -662,6 +662,23 @@ static struct ieee80211_vif *morse_get_first_vif_of_type(struct morse *mors,
+@@ -651,6 +651,23 @@
  	return vif;
  }
  
@@ -183,7 +179,7 @@ index aedfef5..c5dce1b 100644
  struct ieee80211_vif *morse_get_ap_vif(struct morse *mors)
  {
  	return morse_get_first_vif_of_type(mors, NL80211_IFTYPE_AP);
-@@ -2757,7 +2774,7 @@ static void ignore_s1g_channel(struct ieee80211_hw *hw, u32 freq_khz, u32 bw_mhz
+@@ -2869,7 +2886,7 @@
  	}
  
  	/* Notify kernel channel is to be ignored */
@@ -192,7 +188,7 @@ index aedfef5..c5dce1b 100644
  		if (op_chan_5g < 0) {
  			MORSE_WARN(mors, "%s: Channel %dkHz %dMHz %d (S1G) not found", __func__,
  				freq_khz, bw_mhz, op_chan_s1g);
-@@ -2818,7 +2835,7 @@ static int set_hw_ignored_s1g_channels(struct ieee80211_hw *hw)
+@@ -2930,7 +2947,7 @@
  
  	disabled_count = le32_to_cpu(resp->n_channels);
  
@@ -201,7 +197,7 @@ index aedfef5..c5dce1b 100644
  		MORSE_INFO(mors,
  			   "No IEEE80211_CHAN_IGNORE, ignored channels not conveyed to cfg80211\n");
  	}
-@@ -3609,6 +3626,12 @@ static int morse_mac_ops_add_interface(struct ieee80211_hw *hw, struct ieee80211
+@@ -3732,6 +3749,12 @@
  	struct morse *mors = hw->priv;
  	struct morse_vif *mors_vif = (struct morse_vif *)vif->drv_priv;
  
@@ -214,7 +210,7 @@ index aedfef5..c5dce1b 100644
  	if (!morse_mac_is_iface_type_supported(vif)) {
  		MORSE_ERR(mors, "%s: Attempt to add type %d, not supported\n", __func__, vif->type);
  		return -EOPNOTSUPP;
-@@ -3985,6 +4008,8 @@ static int morse_mac_change_channel(struct ieee80211_hw *hw)
+@@ -4105,6 +4128,8 @@
  	int vif_id;
  	bool set_tx_power_limit;
  	bool have_ap = morse_get_ap_vif(mors) ? true : false;
@@ -223,7 +219,7 @@ index aedfef5..c5dce1b 100644
  	struct morse_vif *mors_scan_vif = NULL;
  
  
-@@ -4005,7 +4030,7 @@ static int morse_mac_change_channel(struct ieee80211_hw *hw)
+@@ -4125,7 +4150,7 @@
  		(chan_s1g->ch.flags & IEEE80211_CHAN_2MHZ) ? 2 : 1;
  
  	/* Update primary channel info based on BSS only if no AP interfaces */
@@ -232,7 +228,7 @@ index aedfef5..c5dce1b 100644
  		for (vif_id = 0; vif_id < mors->max_vifs; vif_id++) {
  			struct ieee80211_vif *vif = morse_get_vif_from_vif_id(mors, vif_id);
  
-@@ -4018,7 +4043,7 @@ static int morse_mac_change_channel(struct ieee80211_hw *hw)
+@@ -4138,7 +4163,7 @@
  				 * width to 2MHz to be able to receive these responses.
  				 */
  				pri_bw_mhz = op_bw_mhz > 1 ? 2 : 1;
@@ -241,7 +237,7 @@ index aedfef5..c5dce1b 100644
  				/* If we are a STA and have a BSS/AP conf, try to use the AP's chan
  				 * info.
  				 */
-@@ -4078,7 +4103,7 @@ static int morse_mac_change_channel(struct ieee80211_hw *hw)
+@@ -4198,7 +4223,7 @@
  		MORSE_ERR(mors, "%s: HW does not permit channel (f:%u kHz, bw:%u MHz)",
  			  __func__, HZ_TO_KHZ(freq_hz), op_bw_mhz);
  
@@ -250,7 +246,7 @@ index aedfef5..c5dce1b 100644
  			/* If IEEE80211_CHAN_IGNORE is in use, then this channel should have been
  			 * marked as unusable on boot
  			 */
-@@ -7415,6 +7440,9 @@ static void morse_mac_config_ieee80211_hw(struct morse *mors, struct ieee80211_h
+@@ -7613,6 +7638,9 @@
  {
  	ieee80211_hw_set(hw, SIGNAL_DBM);
  	ieee80211_hw_set(hw, MFP_CAPABLE);
@@ -260,7 +256,7 @@ index aedfef5..c5dce1b 100644
  	ieee80211_hw_set(hw, REPORTS_TX_ACK_STATUS);
  
  	ieee80211_hw_set(hw, AMPDU_AGGREGATION);
-@@ -7607,6 +7635,10 @@ static void morse_reg_notifier(struct wiphy *wiphy, struct regulatory_request *r
+@@ -7820,6 +7848,10 @@
  		return;
  	}
  
@@ -272,10 +268,9 @@ index aedfef5..c5dce1b 100644
  
  	if (request->initiator != NL80211_REGDOM_SET_BY_USER ||
 diff --git a/morse.h b/morse.h
-index 16842fe..015ba27 100644
 --- a/morse.h
 +++ b/morse.h
-@@ -1368,6 +1368,8 @@ struct morse {
+@@ -1469,6 +1469,8 @@
  		char (*list)[3];
  	} regdoms;
  
@@ -285,10 +280,9 @@ index 16842fe..015ba27 100644
  	struct morse_custom_configs custom_configs;
  
 diff --git a/of.c b/of.c
-index 56ef88d..ffbd06a 100644
 --- a/of.c
 +++ b/of.c
-@@ -71,6 +71,9 @@ int morse_of_probe(struct device *dev, struct morse_gpios *gpios,
+@@ -71,6 +71,9 @@
  			/* Don't error on spi-irq-gpios - this might not be a SPI device */
  			gpio_pin = morse_of_get_gpio(np, MORSE_OF_GPIO_PROP("spi-irq"), 0);
  			gpios->spi_irq = gpio_pin;
@@ -299,10 +293,9 @@ index 56ef88d..ffbd06a 100644
  		}
  		dev_err(dev, "%s: Couldn't match device table\n", __func__);
 diff --git a/spi.c b/spi.c
-index 3e2bec0..29c478b 100644
 --- a/spi.c
 +++ b/spi.c
-@@ -591,7 +591,7 @@ static int morse_spi_cmd53_read(struct morse_spi *mspi, u8 fn, u32 address, u8 *
+@@ -592,7 +592,7 @@
  
  	if (!block) {
  		/* Scale bytes delay to block */
@@ -311,7 +304,7 @@ index 3e2bec0..29c478b 100644
  
  		/* Allow 4 bytes for CRC and another 10 bytes for start block token & chip delays
  		 * (usually comes in 2).
-@@ -755,7 +755,8 @@ static int morse_spi_cmd53_write(struct morse_spi *mspi, u8 fn, u32 address, u8
+@@ -756,7 +756,8 @@
  		if (block)
  			cp += mspi->inter_block_delay_bytes;
  		else
@@ -321,21 +314,7 @@ index 3e2bec0..29c478b 100644
  	}
  
  	if (enable_ext_xtal_init) {
-@@ -1490,13 +1491,6 @@ static int morse_spi_probe(struct spi_device *spi)
- 		return -ENOMEM;
- 	}
- 
--	ret = morse_sysfs_init(mors);
--	if (ret) {
--		dev_err(&spi->dev, "morse_sysfs_init failed: %d\n", ret);
--		goto err_exit;
--	}
--	sysfs_init = true;
--
- 	morse_hw_headless_init(mors);
- 
- 	/* update chip configuration */
-@@ -1577,7 +1571,12 @@ static int morse_spi_probe(struct spi_device *spi)
+@@ -1587,7 +1588,12 @@
  #ifdef SPI_CONTROLLER_ENABLE_CS_GPIOD
  	spi->controller->flags |= SPI_CONTROLLER_ENABLE_CS_GPIOD;
  #else
@@ -349,7 +328,7 @@ index 3e2bec0..29c478b 100644
  #endif
  #endif
  	morse_spi_xfer_init(mspi);
-@@ -1620,6 +1619,17 @@ static int morse_spi_probe(struct spi_device *spi)
+@@ -1630,6 +1636,10 @@
  
  	morse_spi_config_burst_mode(mors, false);
  
@@ -357,31 +336,22 @@ index 3e2bec0..29c478b 100644
 +	if (ret)
 +		goto err_exit;
 +
-+	ret = morse_sysfs_init(mors);
-+	if (ret) {
-+		dev_err(&spi->dev, "morse_sysfs_init failed: %d\n", ret);
-+		goto err_exit;
-+	}
-+	sysfs_init = true;
-+
  	mors->board_serial = serial;
  	MORSE_SPI_INFO(mors, "Board serial: %s\n", mors->board_serial);
  
 diff --git a/sysfs.c b/sysfs.c
-index 4265a30..2f3d0f6 100644
 --- a/sysfs.c
 +++ b/sysfs.c
-@@ -1,6 +1,8 @@
- /*
+@@ -2,6 +2,7 @@
   * Copyright 2025 Morse Micro
   */
-+
+ 
 +#include <linux/gpio.h>
+ #include "morse.h"
+ #include "coredump.h"
  #include "sysfs.h"
- #include "debug.h"
- #include "mac.h"
-@@ -98,6 +100,24 @@ static const struct attribute_group sysfs_attr_group = {
- 	.attrs = sysfs_attrs,
+@@ -239,6 +240,24 @@
+ 	.attrs = morse_wifi_sysfs_attrs,
  };
  
 +static ssize_t mm_4v3_fem_show(struct device *dev,
@@ -405,30 +375,30 @@ index 4265a30..2f3d0f6 100644
  static ssize_t aid_show(struct device *dev,
  			struct device_attribute *attr, char *buf)
  {
-@@ -210,8 +230,16 @@ int morse_sysfs_init(struct morse *mors)
+@@ -359,8 +378,16 @@
  	if (ret < 0)
- 		goto err_finish_scan_cache;
+ 		goto err_remove_common_group;
  
 +	if (gpio_is_valid(mors->cfg->gpios.fem_4v3)) {
 +		ret = device_create_file(mors->dev, &dev_attr_mm_4v3_fem);
 +		if (ret)
-+			goto err_remove_group;
++			goto err_remove_wifi_group;
 +	}
 +
  	return 0;
  
-+err_remove_group:
-+	sysfs_remove_group(&mors->dev->kobj, &sysfs_attr_group);
++err_remove_wifi_group:
++	sysfs_remove_group(&mors->dev->kobj, &morse_wifi_sysfs_attr_group);
+ err_remove_common_group:
+ 	sysfs_remove_group(&mors->dev->kobj, &morse_common_sysfs_attr_group);
  err_finish_scan_cache:
- 	scan_result_cache_sysfs_finish(mors);
- err:
-@@ -221,6 +249,9 @@ err:
+@@ -372,6 +399,9 @@
  
  void morse_sysfs_finish(struct morse *mors)
  {
 +	if (gpio_is_valid(mors->cfg->gpios.fem_4v3))
 +		device_remove_file(mors->dev, &dev_attr_mm_4v3_fem);
 +
- 	sysfs_remove_group(&mors->dev->kobj, &sysfs_attr_group);
+ 	sysfs_remove_group(&mors->dev->kobj, &morse_wifi_sysfs_attr_group);
+ 	sysfs_remove_group(&mors->dev->kobj, &morse_common_sysfs_attr_group);
  	scan_result_cache_sysfs_finish(mors);
- }

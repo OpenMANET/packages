@@ -202,7 +202,7 @@ Subject: [PATCH 2/5] 600-ubus_support.patch
  	char *config_id;
  	int interface_added; /* virtual interface added for this BSS */
  	unsigned int started:1;
-@@ -800,6 +802,7 @@ hostapd_alloc_bss_data(struct hostapd_if
+@@ -804,6 +806,7 @@ hostapd_alloc_bss_data(struct hostapd_if
  		       struct hostapd_bss_config *bss);
  int hostapd_setup_interface(struct hostapd_iface *iface);
  int hostapd_setup_interface_complete(struct hostapd_iface *iface, int err);
@@ -666,7 +666,7 @@ Subject: [PATCH 2/5] 600-ubus_support.patch
  ifdef CONFIG_CODE_COVERAGE
  CFLAGS += -O0 -fprofile-arcs -ftest-coverage -U_FORTIFY_SOURCE
  LIBS += -lgcov
-@@ -1095,6 +1102,9 @@ OBJS += ../src/ap/fils_hlp.o
+@@ -1096,6 +1103,9 @@ OBJS += ../src/ap/fils_hlp.o
  endif
  ifdef CONFIG_CTRL_IFACE
  OBJS += ../src/ap/ctrl_iface_ap.o
@@ -690,7 +690,7 @@ Subject: [PATCH 2/5] 600-ubus_support.patch
  			break;
 --- a/wpa_supplicant/wpa_supplicant.c
 +++ b/wpa_supplicant/wpa_supplicant.c
-@@ -8783,6 +8783,8 @@ struct wpa_supplicant * wpa_supplicant_a
+@@ -8811,6 +8811,8 @@ struct wpa_supplicant * wpa_supplicant_a
  	}
  #endif /* CONFIG_P2P */
  
@@ -699,7 +699,7 @@ Subject: [PATCH 2/5] 600-ubus_support.patch
  	return wpa_s;
  }
  
-@@ -8809,6 +8811,8 @@ int wpa_supplicant_remove_iface(struct w
+@@ -8837,6 +8839,8 @@ int wpa_supplicant_remove_iface(struct w
  	struct wpa_supplicant *parent = wpa_s->parent;
  #endif /* CONFIG_MESH */
  
@@ -718,19 +718,18 @@ Subject: [PATCH 2/5] 600-ubus_support.patch
  
  extern const char *const wpa_supplicant_version;
  extern const char *const wpa_supplicant_license;
-@@ -344,6 +345,11 @@ struct wpa_global {
+@@ -343,6 +344,10 @@ struct wpa_global {
+ 	struct wpabuf *wfd_subelem[MAX_WFD_SUBELEMS];
  #endif /* CONFIG_WIFI_DISPLAY */
  
- 	struct psk_list_entry *add_psk; /* From group formation */
-+
 +#ifdef UBUS_SUPPORT
 +	struct ubus_object ubus_global;
 +#endif
 +
- #ifdef CONFIG_MORSE_STANDBY_MODE
- 	char *standby_session_dir;
- #endif
-@@ -748,6 +754,7 @@ struct wpa_supplicant {
+ 	struct psk_list_entry *add_psk; /* From group formation */
+ };
+ 
+@@ -745,6 +750,7 @@ struct wpa_supplicant {
  	unsigned char own_addr[ETH_ALEN];
  	unsigned char perm_addr[ETH_ALEN];
  	char ifname[100];

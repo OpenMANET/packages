@@ -2376,45 +2376,20 @@ void hostapd_ubus_notify_type(struct hostapd_data *hapd, const char *type)
 }
 
 #ifdef CONFIG_DPP
-static bool hostapd_ubus_dpp_is_qrcode(const struct dpp_authentication *auth)
+void hostapd_ubus_notify_dpp_result(struct hostapd_data *hapd, bool pb,
+				    const char *status, const u8 *peer_mac)
 {
-	if (!auth)
-		return false;
+	if (!ctx)
+		return;
 
-	return (auth->own_bi && auth->own_bi->type == DPP_BOOTSTRAP_QR_CODE) ||
-		(auth->peer_bi && auth->peer_bi->type == DPP_BOOTSTRAP_QR_CODE);
-}
-
-void hostapd_ubus_notify_dpp_conf_failed(struct hostapd_data *hapd,
-					 const struct dpp_authentication *auth)
-{
-	blob_buf_init(&b, 0);
-
-	blobmsg_add_string(&b, "ifname", hapd->conf->iface);
-	if (hostapd_ubus_dpp_is_qrcode(auth))
-		blobmsg_add_macaddr(&b, "peer_mac", auth->peer_mac_addr);
-
-	ubus_send_event(ctx,
-			hostapd_ubus_dpp_is_qrcode(auth) ?
-			"dpp.qr.conf_failed" : "dpp.pb.conf_failed",
-			b.head);
-}
-
-void hostapd_ubus_notify_dpp_result(struct hostapd_data *hapd,
-				    const char *status,
-				    const struct dpp_authentication *auth)
-{
 	blob_buf_init(&b, 0);
 
 	blobmsg_add_string(&b, "ifname", hapd->conf->iface);
 	blobmsg_add_string(&b, "status", status);
-	if (hostapd_ubus_dpp_is_qrcode(auth))
-		blobmsg_add_macaddr(&b, "peer_mac", auth->peer_mac_addr);
+	if (peer_mac)
+		blobmsg_add_macaddr(&b, "peer_mac", peer_mac);
 
-	ubus_send_event(ctx,
-			hostapd_ubus_dpp_is_qrcode(auth) ?
-			"dpp.qr.result" : "dpp.pb.result",
-			b.head);
+	ubus_send_event(ctx, pb ? "dpp.pb.result" : "dpp.qr.result", b.head);
 }
 #endif
 

@@ -7,14 +7,14 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=mm8108-firmware
-PKG_RELEASE=2
+PKG_RELEASE=1
 
-PKG_VERSION:=2.2.3
+PKG_VERSION:=2.3.1
 
-PKG_SOURCE_VERSION:=db4b69fd212990c59c5f1712e23060cbb94276ec
+PKG_SOURCE_VERSION:=3bb6b9fa41827895f4c6b4ce4f71c80f69d4258f
 PKG_SOURCE_URL:=https://github.com/MorseMicro/morse-firmware.git
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION).tar.zst
-PKG_MIRROR_HASH:=9f1ab54051d825b7413797a985037c9e7151ee3c72ea0b884b2e62de4b0e23b1
+PKG_MIRROR_HASH:=1ccaf0026edff4147f8aed5968ace1e145f6d850338be0971f8829f096e6f9f2
 PKG_SOURCE_PROTO:=git
 
 PKG_MAINTAINER:=OpenMANET
@@ -40,7 +40,7 @@ define Package/mm8108-firmware/install
 	$(INSTALL_DIR) $(1)/lib/firmware/morse
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/firmware/mm8108b2-rl.bin $(1)/lib/firmware/morse
 	# The BCFs, including bcf_mm8108_m20_us.bin and bcf_boardtype_0808.bin,
-	# come from morse-board-config 2.2.3 (same bytes as this release's).
+	# come from morse-board-config 2.3.1 (same bytes as this release's).
 	# apk refuses two packages that install the same file.
 endef
 

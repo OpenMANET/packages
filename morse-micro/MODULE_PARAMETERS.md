@@ -5,8 +5,8 @@ drivers built from this feed:
 
 | Package | Module | Upstream source |
 |---|---|---|
-| `kmod-mm6108` ([mm6108-driver](mm6108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.2.2, commit `b566725b` |
-| `kmod-mm8108` ([mm8108-driver](mm8108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.2.3, commit `270da473` |
+| `kmod-mm6108` ([mm6108-driver](mm6108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.3.0, commit `ed925e29` |
+| `kmod-mm8108` ([mm8108-driver](mm8108-driver/)) | `morse.ko` | [MorseMicro/morse_driver](https://github.com/MorseMicro/morse_driver) 2.3.1, commit `26851d92` |
 
 Descriptions are taken from the `MODULE_PARM_DESC()` text in the driver source,
 with enum values resolved from the corresponding headers. Except where noted in
@@ -175,6 +175,7 @@ other builds.
 | Parameter | Type | Default | Purpose |
 |---|---|---|---|
 | `enable_wiphy` | bool | N | FullMAC (wiphy) interface instead of the normal SoftMAC/mac80211 path. |
+| `enable_fno` | bool | N | Full Network Offload (ethernet) interface instead of the normal SoftMAC/mac80211 path. New in 2.3.x; OpenMANET builds without `CONFIG_MORSE_ENABLE_FNO`, so it is off unless set. |
 | `thin_lmac` | bool | N | Thin-LMAC split-MAC mode (more MAC logic on the host). |
 | `virtual_sta_max` | uint | 0 | Virtual-STA test mode: maximum virtual stations, 0 = disabled. |
 | `ocs_type` | uint | 1 | Off-Channel Sounding mechanism: 0 = QoS-Null frames, 1 = RAW. |
@@ -192,6 +193,6 @@ Driver 2.2 builds the dot11ah code into `morse.ko` (2.0 built a separate
 
 ## Differences between the two drivers
 
-| Parameter | mm6108 (2.2.2) | mm8108 (2.2.3) | Notes |
+| Parameter | mm6108 (2.3.0) | mm8108 (2.3.1) | Notes |
 |---|---|---|---|
 | `enable_4v3_fem` | yes (OpenMANET patch) | no | Added by [010-openmanet-spi-integration.patch](mm6108-driver/patches/010-openmanet-spi-integration.patch); not upstream. |
