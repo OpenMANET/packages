@@ -5,6 +5,20 @@ optional FEM GPIO support. Use device-managed FEM GPIO ownership in SPI
 probe so failed probes and removal release it without double-free.
 Keep upstream bus probe ordering for disabled SDIO/USB frontends.
 
+The default chip configurations mark the FEM GPIO as absent (-ENOENT),
+like the other GPIOs. The SPI and SDIO probes replace all GPIOs with
+the device tree's; the USB probe (not built into kmod-mm6108) keeps the
+defaults, and 2.3.0 creates its sysfs files after the configuration is
+set, so without this a USB device would show an mm_4v3_fem file for
+GPIO 0.
+
+In Full Network Offload mode (enable_fno, off by default)
+morse_sysfs_init() returns before the mm_4v3_fem file is created, as it
+does for upstream's own wifi attribute group. morse_sysfs_finish() still
+removes the file; removing a sysfs file that does not exist does
+nothing. The removal is not tied to enable_fno because that parameter
+can be changed while the module is loaded.
+
 diff --git a/firmware.c b/firmware.c
 --- a/firmware.c
 +++ b/firmware.c
@@ -267,6 +281,28 @@ diff --git a/mac.c b/mac.c
  	MORSE_INFO(mors, "Regulatory notification received on %s\n", wiphy_name(wiphy));
  
  	if (request->initiator != NL80211_REGDOM_SET_BY_USER ||
+diff --git a/mm6108.c b/mm6108.c
+--- a/mm6108.c
++++ b/mm6108.c
+@@ -449,6 +449,7 @@
+ 	.gpios.reset = -ENOENT,
+ 	.gpios.spi_irq = -ENOENT,
+ 	.gpios.wake = -ENOENT,
++	.gpios.fem_4v3 = -ENOENT,
+ 	.coredump.regions = mm6108_coredump_mem_regions,
+ 	.coredump.regions_num = ARRAY_SIZE(mm6108_coredump_mem_regions),
+ 	.coredump.regions_total_len = MM6108_COREDUMP_MEMORY_REGION_TOTAL_LEN,
+diff --git a/mm81xx.c b/mm81xx.c
+--- a/mm81xx.c
++++ b/mm81xx.c
+@@ -1016,6 +1016,7 @@
+ 	.gpios.reset = -ENOENT,
+ 	.gpios.spi_irq = -ENOENT,
+ 	.gpios.wake = -ENOENT,
++	.gpios.fem_4v3 = -ENOENT,
+ 	.coredump.regions = mm81xx_coredump_mem_regions,
+ 	.coredump.regions_num = ARRAY_SIZE(mm81xx_coredump_mem_regions),
+ 	.coredump.regions_total_len = MM81XX_COREDUMP_MEMORY_REGION_TOTAL_LEN,
 diff --git a/morse.h b/morse.h
 --- a/morse.h
 +++ b/morse.h

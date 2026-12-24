@@ -1,17 +1,17 @@
-Subject: [PATCH] Initialise SDIO sysfs after the chip config is set
+Subject: [PATCH] Request the FEM GPIO in the SDIO probe; guard the sysfs reads
 
-010 made morse_sysfs_init() and morse_sysfs_finish() read
-mors->cfg->gpios.fem_4v3, and moved the SPI probe's sysfs init to after
-mors->cfg->gpios is set. The SDIO probe still calls morse_sysfs_init()
-straight after morse_mac_create(), before morse_chip_cfg_init() sets
-mors->cfg. The read dereferences NULL, the oops panics the kernel, and
-the board reboots about every 15 s on rpi4-mm6108-sdio images.
+010 makes morse_sysfs_init() and morse_sysfs_finish() read
+mors->cfg->gpios.fem_4v3. On 2.2.2 the SDIO probe called
+morse_sysfs_init() before mors->cfg was set; the read dereferenced
+NULL, the kernel panicked and rpi4-mm6108-sdio boards rebooted about
+every 15 s, so this patch moved the call. 2.3.0 itself calls
+morse_sysfs_init() after mors->cfg->gpios is set in the SDIO, SPI and
+USB probes, so the move is no longer part of this patch.
 
-Move the SDIO sysfs init to after mors->cfg->gpios is set, as on SPI and
-as 1.8.1's 015-4v3fem-gpio-support did. Request the optional FEM GPIO
-there too, as SPI does (a no-op without fem-4v3-gpios in the device
-tree). Guard both sysfs reads against a NULL cfg so an early bus probe
-fails cleanly instead of panicking.
+What remains: request the optional FEM GPIO in the SDIO probe, as 010
+does for SPI (nothing happens without fem-4v3-gpios in the device
+tree), and keep both sysfs reads guarded against a NULL cfg so a probe
+that fails early cleans up instead of panicking.
 
 ---
 diff --git a/sdio.c b/sdio.c

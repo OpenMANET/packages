@@ -1,7 +1,9 @@
 Use the mac80211 default TCP pacing shift
 
-Avoid overriding the socket pacing shift to 3 on the mac80211 path.
-The override allows excessive TCP buffering on narrow HaLow links.
+Avoid overriding the socket pacing shift on the mac80211 path. The
+driver set it to 3 up to 2.2.x and sets it to 5 since 2.3.x (kernels
+from 4.15 on). Either override allows more TCP buffering on narrow
+HaLow links than mac80211's own default, which stays in use.
 
 Backport of https://github.com/MorseMicro/linux-wireless/commit/26b8215987af7ef0499bc07cf9559c30014b8911
 
