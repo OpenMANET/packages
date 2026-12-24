@@ -10,16 +10,16 @@ define Package/ht-service
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Heltec HT-HD01 LED and button service
-  DEPENDS:=+gpioctl-sysfs +swconfig
+  DEPENDS:=+gpioctl-sysfs +swconfig +ucode +ucode-mod-fs
   PKGARCH:=all
 endef
 
 define Package/ht-service/description
   Heltec HT-HD01-V2 RGB LED indicator and button handler.
-  Controls the RGB LED (GPIO 41/42/43) to show device status:
-  boot, connection state, AP/STA mode, ethernet/USB target.
-  Handles the button (GPIO 38) for mode switching, config mode,
-  and factory reset.
+  Controls the RGB LED to show device status: boot, connection
+  state, AP/STA mode, ethernet/USB target.
+  Handles the button (GPIO 14) for ETH/USB switching (GPIO 15),
+  config mode and factory reset.
 endef
 
 define Build/Compile
@@ -32,6 +32,7 @@ define Package/ht-service/install
 	$(INSTALL_DIR) $(1)/ht-service
 	$(INSTALL_BIN) ./files/ht-service/rgb $(1)/ht-service/rgb
 	$(INSTALL_BIN) ./files/ht-service/checkkey $(1)/ht-service/checkkey
+	$(INSTALL_BIN) ./files/ht-service/waitkey $(1)/ht-service/waitkey
 	$(INSTALL_BIN) ./files/ht-service/checkstatus $(1)/ht-service/checkstatus
 	$(INSTALL_BIN) ./files/ht-service/config.sh $(1)/ht-service/config.sh
 	$(INSTALL_DATA) ./files/ht-service/product $(1)/ht-service/product

@@ -1,0 +1,44 @@
+#!/usr/bin/ucode
+// waitkey <gpio> down
+//	Wait until the button reads pressed (0) on two samples in a row.
+// waitkey <gpio> up <ms>
+//	Wait up to <ms> for the button to read released (1).
+//	Exit 0 once released, 1 if still held when the time runs out.
+//
+// BusyBox sleep on this target only takes whole seconds, which misses an
+// ordinary tap, so the button is sampled here every 50 ms instead.
+
+let fs = require('fs');
+let path = `/sys/class/gpio/gpio${ARGV[0]}/value`;
+let mode = ARGV[1];
+let limit = +(ARGV[2] ?? 0);
+
+function level() {
+	return trim(fs.readfile(path) ?? '');
+}
+
+if (mode == 'down') {
+	let seen = 0;
+	while (true) {
+		let v = level();
+		if (v == '')
+			exit(2);
+		seen = (v == '0') ? seen + 1 : 0;
+		if (seen >= 2)
+			exit(0);
+		sleep(50);
+	}
+}
+
+let waited = 0;
+while (true) {
+	let v = level();
+	if (v == '')
+		exit(2);
+	if (v == '1')
+		exit(0);
+	if (waited >= limit)
+		exit(1);
+	sleep(50);
+	waited += 50;
+}
