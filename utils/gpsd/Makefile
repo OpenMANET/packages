@@ -8,12 +8,12 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=gpsd
-PKG_VERSION:=3.26.1
-PKG_RELEASE:=3
+PKG_VERSION:=3.28
+PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
 PKG_SOURCE_URL:=@SAVANNAH/$(PKG_NAME)
-PKG_HASH:=45c0d4779324bd59a47cfcb7ac57180d2dbdf418603d398a079392dabf1f740c
+PKG_HASH:=a3e76caa74a10929f13addfc89ea3dcf0b6be38ec528817101a6e6bf8cdad06d
 
 PKG_MAINTAINER:=Pushpal Sidhu <psidhu.devel@gmail.com>
 PKG_LICENSE:=BSD-3-Clause
@@ -90,7 +90,7 @@ define Package/libgps
   SECTION:=libs
   CATEGORY:=Libraries
   TITLE:=C service library for communicating with the GPS daemon
-  ABI_VERSION:=31
+  ABI_VERSION:=33
 endef
 
 define Package/libgps/description
@@ -113,6 +113,7 @@ SCONS_OPTIONS += \
 	navcom=no \
 	ubx=no \
 	evermore=no \
+	garmintxt=yes \
 	ntrip=no \
 	libgpsmm=no \
 	libQgpsmm=no \
