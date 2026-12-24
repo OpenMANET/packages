@@ -1,98 +1,115 @@
 #!/bin/sh
 
+# HT-HD01-V2 button handler (kernel 6.6, GPIO base 512)
+# Button:         GPIO 14 - sysfs 526, low when pressed
+# ETH/USB select: GPIO 15 - sysfs 527, 0 = RJ45, 1 = USB-C
+#
+# Tap: swap the port between RJ45 and USB-C.
+# Hold 2 s (LED yellow): config mode. Hold 7 s (LED white): factory reset.
+
 PIN=526
+SEL=527
+LONG=200	# centiseconds
+LONGLONG=700	# centiseconds
+
 gpio 530 1
 echo $PIN > /sys/class/gpio/export
 echo in > /sys/class/gpio/gpio$PIN/direction
 
-target=$(uci -q get system.@system[0].target)
+# A fresh flash has no saved target. Treat that as Ethernet, which is how the
+# node behaved before the select line was driven, so RJ45 stays up and the
+# first tap moves to USB-C.
+get_target() {
+	t=$(uci -q get system.@system[0].target)
+	[ -n "$t" ] || t=eth
+	echo "$t"
+}
 
-#if [ "$target" = "" ]
-#then
-#      uci set network.lan.target='eth'
-#      uci commit network
-#      target=$(uci -q get network.privlan.target)
-#fi
-echo  $target
+# Monotonic time in centiseconds. BusyBox date has no %N here, so
+# "date +%s%N" only gives seconds.
+now_cs() {
+	read up rest < /proc/uptime
+	frac=${up#*.}
+	echo $(( ${up%.*} * 100 + 1$frac - 100 ))
+}
+
+key() {
+	cat /sys/class/gpio/gpio$PIN/value
+}
+
+if [ -x /usr/bin/ucode ]
+then
+	wait_down() { ucode /ht-service/waitkey $PIN down; }
+	wait_up() { ucode /ht-service/waitkey $PIN up "$1"; }
+else
+	wait_down() { while [ "$(key)" != "0" ]; do sleep 1; done; }
+	wait_up() { sleep 1; [ "$(key)" = "1" ]; }
+fi
+
+target=$(get_target)
+echo $target
 if [ "$target" = "eth" ]
 then
-        gpio 527 0
+	gpio $SEL 0
 else
-        gpio 527 1
+	gpio $SEL 1
 fi
-keylongtime="0"
-keylonglongtime="0"
+
 echo "0" > /tmp/keystatus
 while true
 do
-val=$(cat /sys/class/gpio/gpio$PIN/value)
-if [ "$val" = "0" ]
-then
-   echo "uesr key down"
-   time1=$(expr "$(date +%s%N)")
-   sleep 1
-   /ht-service/rgb r
-   echo "1" > /tmp/keystatus
-   while [ "$val" = "0" ]
-   do
-     time2=$(expr "$(date +%s%N)")
-     diff=$(expr "$time2" - "$time1")
-     #echo $time1 $time1 $diff
-     if [ $diff -gt 7 ];
-     then
-         if [ "$keylonglongtime" = "0" ]
-         then
-         echo "uesr key down for long long time"
-         keylonglongtime="1"
-         /ht-service/rgb w
-         fi
-     elif [ $diff -gt 2 ];
-     then
-         if [ "$keylongtime" = "0" ]
-         then
-         echo "uesr key down for long time"
-         keylongtime="1"
-         /ht-service/rgb y
-         fi
-     else
-         sleep 1
-         /ht-service/rgb r
-     fi
-     sleep 1
-     val=$(cat /sys/class/gpio/gpio$PIN/value)
-   done
-   if [ $diff -gt 7 ];
-   then
-        echo firstboot
-        firstboot -y
-        sync
-        sleep 1
-        reboot
-   elif [ $diff -gt 2 ];
-   then
-      echo  /ht-service/config.sh
-      /ht-service/config.sh
-   else
-      target=$(uci -q get system.@system[0].target)
-      gateway=$(uci -q get mesh11sd.mesh_params.mesh_gate_announcements)
+	wait_down
+	if [ "$(key)" != "0" ]
+	then
+		sleep 1
+		continue
+	fi
 
-      if [ "$target" = "eth" ]
-      then
-          uci set system.@system[0].target='usb'
-          gpio 527 1
-          echo switch to usb
-      else
-          gpio 527 0
-          uci set system.@system[0].target='eth'
-          echo switch to eth
-      fi
-      uci commit system
-      target=$(uci -q get system.@system[0].target)
-   fi
-   keylongtime="0"
-   keylonglongtime="0"
-   echo "0" > /tmp/keystatus
-fi
-sleep 1
+	echo "user key down"
+	echo "1" > /tmp/keystatus
+	/ht-service/rgb r
+	start=$(now_cs)
+	stage=0
+	until wait_up 250
+	do
+		held=$(( $(now_cs) - start ))
+		if [ $held -ge $LONGLONG ] && [ $stage -lt 2 ]
+		then
+			echo "user key down for long long time"
+			stage=2
+			/ht-service/rgb w
+		elif [ $held -ge $LONG ] && [ $stage -lt 1 ]
+		then
+			echo "user key down for long time"
+			stage=1
+			/ht-service/rgb y
+		fi
+	done
+	held=$(( $(now_cs) - start ))
+
+	if [ $held -ge $LONGLONG ]
+	then
+		echo firstboot
+		firstboot -y
+		sync
+		sleep 1
+		reboot
+	elif [ $held -ge $LONG ]
+	then
+		echo /ht-service/config.sh
+		/ht-service/config.sh
+	else
+		if [ "$(get_target)" = "eth" ]
+		then
+			uci set system.@system[0].target='usb'
+			gpio $SEL 1
+			echo switch to usb
+		else
+			uci set system.@system[0].target='eth'
+			gpio $SEL 0
+			echo switch to eth
+		fi
+		uci commit system
+	fi
+	echo "0" > /tmp/keystatus
 done
-

@@ -6,7 +6,15 @@ color="b"
 lastcolor="b"
 
 config_time=0
-last_target=$(uci -q get system.@system[0].target)
+
+# No saved target (fresh flash) means Ethernet, as in checkkey.
+get_target() {
+  t=$(uci -q get system.@system[0].target)
+  [ -n "$t" ] || t=eth
+  echo "$t"
+}
+
+last_target=$(get_target)
 
 while true
 do
@@ -58,7 +66,7 @@ do
     halowmode="none"
   fi
 
-  target=$(uci -q get system.@system[0].target)
+  target=$(get_target)
 
   if [ "$halowmode" = "mesh" ]
   then
@@ -237,7 +245,7 @@ do
     fi
   ;;
   "none")
-    target=$(uci -q get system.@system[0].target)
+    target=$(get_target)
     if [ "$target" = "eth" ]
     then
     color="g"
@@ -266,6 +274,11 @@ do
     else
          config_time=`expr $config_time + 1`
     fi
+  ;;
+  *)
+    # Mode missing or not one of the above (e.g. during setup): no branch
+    # above waited, so wait here or the loop hammers uci.
+    sleep 1
   ;;
   esac
   
