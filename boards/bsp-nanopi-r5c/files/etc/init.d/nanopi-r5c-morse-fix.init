@@ -1,0 +1,36 @@
+#!/bin/sh /etc/rc.common
+
+START=08
+
+# Neuter morse-bundle's morsechipreset (START=09) on the NanoPi R5C.
+#
+# chipreset.sh unbinds the first mmc_host it finds, resets the radio via
+# the MM_RESET GPIO line, then rebinds the mmc host. On the NanoPi R5C the
+# MM8108 is USB-attached (the M.2 Key E socket's USB 2.0 pair, or a USB
+# port) and the device tree has no MM_RESET line, so the script always
+# exits before the rebind. The only mmc_hosts on this board are the
+# microSD slot and the eMMC: the stock script would take one of them away
+# on every boot, and with it the root filesystem if that is the boot disk.
+#
+# This must run before morsechipreset in the same boot sequence: procd
+# builds its boot list from /etc/rc.d up front, so removing the S09
+# symlink alone would not protect the current (first) boot. Replacing
+# the script contents does.
+
+boot() {
+	if [ -f /morse/scripts/chipreset.sh ] && ! grep -q NANOPI-R5C /morse/scripts/chipreset.sh; then
+		cat <<'EOT' > /morse/scripts/chipreset.sh
+#!/bin/sh
+# Disabled on NANOPI-R5C (see bsp-nanopi-r5c nanopi-r5c-morse-fix.init): the
+# MM8108 is USB-attached (no SDIO bus, no MM_RESET GPIO); the mmc_hosts here
+# are the microSD and eMMC storage controllers, which the stock script
+# would unbind.
+exit 0
+EOT
+		chmod 755 /morse/scripts/chipreset.sh
+	fi
+
+	# The service is pointless on this board; keep later boots from
+	# starting it at all.
+	rm -f /etc/rc.d/S??morsechipreset
+}
