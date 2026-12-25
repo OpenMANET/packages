@@ -1,11 +1,11 @@
 --- a/src/ap/dpp_hostapd.c
 +++ b/src/ap/dpp_hostapd.c
-@@ -4114,7 +4114,7 @@ int hostapd_dpp_push_button(struct hosta
+@@ -4404,7 +4404,7 @@ int hostapd_dpp_push_button(struct hosta
  {
  	struct hapd_interfaces *ifaces = hapd->iface->interfaces;
  
 -	if (!ifaces || !ifaces->dpp)
 +	if (!ifaces || !ifaces->dpp || hapd->iface->state != HAPD_IFACE_ENABLED)
  		return -1;
- 	os_get_reltime(&ifaces->dpp_pb_time);
- 	ifaces->dpp_pb_announce_time.sec = 0;
+ 	dpp_session_end(hapd->msg_ctx, &ifaces->dpp_pb_sess,
+ 			DPP_RESULT_REPLACED_BY_PB);
