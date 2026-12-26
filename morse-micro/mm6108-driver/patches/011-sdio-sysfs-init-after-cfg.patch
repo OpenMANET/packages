@@ -1,0 +1,75 @@
+Subject: [PATCH] Initialise SDIO sysfs after the chip config is set
+
+010 made morse_sysfs_init() and morse_sysfs_finish() read
+mors->cfg->gpios.fem_4v3, and moved the SPI probe's sysfs init to after
+mors->cfg->gpios is set. The SDIO probe still calls morse_sysfs_init()
+straight after morse_mac_create(), before morse_chip_cfg_init() sets
+mors->cfg. The read dereferences NULL, the oops panics the kernel, and
+the board reboots about every 15 s on rpi4-mm6108-sdio images.
+
+Move the SDIO sysfs init to after mors->cfg->gpios is set, as on SPI and
+as 1.8.1's 015-4v3fem-gpio-support did. Request the optional FEM GPIO
+there too, as SPI does (a no-op without fem-4v3-gpios in the device
+tree). Guard both sysfs reads against a NULL cfg so an early bus probe
+fails cleanly instead of panicking.
+
+---
+diff --git a/sdio.c b/sdio.c
+index 145380e..1493506 100644
+--- a/sdio.c
++++ b/sdio.c
+@@ -840,13 +840,6 @@ static int morse_sdio_probe(struct sdio_func *func, const struct sdio_device_id
+ 		goto err_exit;
+ 	}
+ 
+-	ret = morse_sysfs_init(mors);
+-	if (ret) {
+-		MORSE_SDIO_ERR(mors, "morse_sysfs_init failed: %d\n", ret);
+-		goto err_exit;
+-	}
+-	sysfs_init = true;
+-
+ 	morse_hw_headless_init(mors);
+ 
+ 	sdio = (struct morse_sdio *)mors->drv_priv;
+@@ -901,6 +894,18 @@ static int morse_sdio_probe(struct sdio_func *func, const struct sdio_device_id
+ 
+ 	morse_sdio_config_burst_mode(mors, false);
+ 
++	ret = morse_4v3_fem_init(mors);
++	if (ret)
++		goto err_exit;
++
++	/* sysfs reads mors->cfg->gpios: keep this after they are set above. */
++	ret = morse_sysfs_init(mors);
++	if (ret) {
++		MORSE_SDIO_ERR(mors, "morse_sysfs_init failed: %d\n", ret);
++		goto err_exit;
++	}
++	sysfs_init = true;
++
+ 	mors->board_serial = serial;
+ 	MORSE_SDIO_INFO(mors, "Board serial: %s\n", mors->board_serial);
+ 
+diff --git a/sysfs.c b/sysfs.c
+index 2f3d0f6..23fec2f 100644
+--- a/sysfs.c
++++ b/sysfs.c
+@@ -230,7 +230,7 @@ int morse_sysfs_init(struct morse *mors)
+ 	if (ret < 0)
+ 		goto err_finish_scan_cache;
+ 
+-	if (gpio_is_valid(mors->cfg->gpios.fem_4v3)) {
++	if (mors->cfg && gpio_is_valid(mors->cfg->gpios.fem_4v3)) {
+ 		ret = device_create_file(mors->dev, &dev_attr_mm_4v3_fem);
+ 		if (ret)
+ 			goto err_remove_group;
+@@ -249,7 +249,7 @@ err:
+ 
+ void morse_sysfs_finish(struct morse *mors)
+ {
+-	if (gpio_is_valid(mors->cfg->gpios.fem_4v3))
++	if (mors->cfg && gpio_is_valid(mors->cfg->gpios.fem_4v3))
+ 		device_remove_file(mors->dev, &dev_attr_mm_4v3_fem);
+ 
+ 	sysfs_remove_group(&mors->dev->kobj, &sysfs_attr_group);

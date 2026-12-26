@@ -16,8 +16,8 @@ MM_MOD_INT="watchdog_interval_secs max_rates max_rate_tries spi_clock_speed max_
 			default_cmd_timeout_ms sdio_reset_time tx_max_power_mbm max_mc_frames duty_cycle_mode ocs_type fixed_mcs fixed_bw
 			fixed_ss fixed_guard tx_status_lifetime_ms max_total_vendor_ie_bytes coredump_include coredump_method
 			hw_reload_after_stop slow_clock_mode rsn_beacon_mode hw_scan_prim_deconstruct duty_cycle_probe_retry_threshold
-			spi_inter_block_delay_bytes tx_queued_lifetime_ms"
-MM_MOD_BOOL="enable_mac80211_connection_monitor mcs10_mode enable_rts_8mhz
+			spi_inter_block_delay_bytes tx_queued_lifetime_ms mcs10_mode"
+MM_MOD_BOOL="enable_mac80211_connection_monitor enable_rts_8mhz
 			enable_otp_check enable_survey enable_subbands enable_ps enable_trav_pilot enable_watchdog_reset
 			enable_watchdog no_hwcrypt enable_raw enable_arp_offload enable_dynamic_ps_offload
 			enable_coredump enable_mbssid_ie enable_trav_pilot enable_cts_to_self enable_airtime_fairness
@@ -67,8 +67,8 @@ check_cac(){
 	json_select ..
 }
 
-check_powersave_iface() {
-	local disabled powersave
+check_iface_settings() {
+	local disabled powersave mode
 
 	json_select config
 	json_get_var disabled disabled
@@ -79,6 +79,10 @@ check_powersave_iface() {
 	fi
 
 	num_iface=$((num_iface + 1))
+	json_get_var mode mode
+	if [ "$mode" = mesh ]; then
+		has_mesh_iface=1
+	fi
 
 	json_get_var powersave powersave
 	if [ "$powersave" = "1" ]; then
@@ -129,8 +133,10 @@ get_vfem_4v3_bcf() {
 }
 
 build_mod_params() {
+	local has_mesh_iface=0 configured_mcs10_mode
 	json_select config
 	json_get_vars bcf vfem_4v3 firmware_type chan_test_mode
+	json_get_var configured_mcs10_mode mcs10_mode
 
 	if [ -z "$bcf" ]; then
 		mm_sku=$(persistent_vars_storage.sh READ mm_sku 2> /dev/null | tr 'A-Z-' 'a-z_')
@@ -210,7 +216,12 @@ build_mod_params() {
 
 	num_iface=0
 	ps_requested_by_iface=0
-	for_each_interface "ap sta adhoc mesh none monitor" check_powersave_iface
+	for_each_interface "ap sta adhoc mesh none monitor" check_iface_settings
+
+	# Add the 1 MHz MCS10 retry on mesh radios unless explicitly configured.
+	if [ "$has_mesh_iface" = 1 ] && [ -z "$configured_mcs10_mode" ]; then
+		MOD_PARAMS="$MOD_PARAMS mcs10_mode=2"
+	fi
 
 	# APP-4887: Keep powersave disabled by default on USB-based Morse devices to ensure the LED remains functional.
 	is_usb=0
@@ -240,6 +251,7 @@ drv_morse_init_device_config() {
 	config_add_string tx_burst
 	config_add_int frag rts
 	config_add_int op_class
+	config_add_string ack_timeout_adjust
 	config_add_int txpower
 	config_add_int s1g_chanbw
 	config_add_boolean svt_restricted_mode
@@ -400,16 +412,14 @@ change_module_parameters() {
 	local params="$3"
 	local extra_params=""
 
-	if [ "$module" != dot11ah ]; then
-		# These are parameters that we use morse_cli to configure,
-		# but because we have no way to revert back to the original
-		# state any change requires us to reload the module.
-		#
-		# Therefore we store these as a comment in the morse driver's
-		# modules.d file (and changing this comment will mean that we
-		# will decide to reload the module; see use of cmp below).
-		extra_params="# Extra params: forced_listen_interval=$forced_listen_interval"
-	fi
+	# These are parameters that we use morse_cli to configure,
+	# but because we have no way to revert back to the original
+	# state any change requires us to reload the module.
+	#
+	# Therefore we store these as a comment in the morse driver's
+	# modules.d file (and changing this comment will mean that we
+	# will decide to reload the module; see use of cmp below).
+	extra_params="# Extra params: forced_listen_interval=$forced_listen_interval"
 
 	local proposed_module="$(mktemp)"
 	cat > "$proposed_module" <<-END
@@ -452,10 +462,11 @@ morse_set_chan_test_freq() {
 }
 
 drv_morse_setup() {
+	local ack_timeout_adjust
 	morse_band_override
 	json_select config
 	json_get_vars \
-		phy macaddr path \
+		ack_timeout_adjust phy macaddr path \
 		svt_restricted_mode \
 		txpower \
 		frag rts htmode \
@@ -481,12 +492,11 @@ drv_morse_setup() {
 	# The driver's kmodloader config file is named after the kmod package
 	# that ships it: the morse feed's unified driver installs
 	# /etc/modules.d/morse, while the OpenMANET per-chip packages install
-	# /etc/modules.d/mm6108 (module mm6108_sdio) and /etc/modules.d/mm8108
+	# /etc/modules.d/mm6108 and /etc/modules.d/mm8108
 	# (module morse). Discover the file, then take the module name from
 	# its first non-comment word rather than hardcoding "morse".
 	local morse_module_config_file=""
 	local morse_test_module_config_file="/etc/modules.d/morse-test-driver"
-	local dot11ah_module_config_file="/etc/modules.d/dot11ah"
 	local f
 	for f in /etc/modules.d/morse /etc/modules.d/mm6108 /etc/modules.d/mm8108; do
 		if [ -f "$f" ]; then
@@ -494,8 +504,6 @@ drv_morse_setup() {
 			break
 		fi
 	done
-	# OpenMANET's kmod-dot11ah loads via AutoLoad priority 50.
-	[ -f "$dot11ah_module_config_file" ] || dot11ah_module_config_file="/etc/modules.d/50-dot11ah"
 
 	if [ -n "$morse_module_config_file" -a -f "$morse_test_module_config_file" ]; then
 		echo "Both morse-test-driver and $morse_module_config_file in /etc/modules.d; refusing to configure" >&2
@@ -517,17 +525,12 @@ drv_morse_setup() {
 		return 1
 	fi
 
+	# Driver 2.2 includes dot11ah in morse.ko.
+	local driver_mod_params="$MOD_PARAMS $DOT11AH_MOD_PARAMS"
 	local inserted_module=0
-	if change_module_parameters dot11ah "$dot11ah_module_config_file" "$DOT11AH_MOD_PARAMS"; then
-		is_module_loaded "$morse_module" && rmmod "$morse_module"
-		is_module_loaded dot11ah && rmmod dot11ah
-	fi
 
-	if change_module_parameters "$morse_module" "$morse_module_config_file" "$MOD_PARAMS" || ! is_module_loaded "$morse_module"; then
+	if change_module_parameters "$morse_module" "$morse_module_config_file" "$driver_mod_params" || ! is_module_loaded "$morse_module"; then
 		is_module_loaded "$morse_module" && rmmod "$morse_module"
-		# This needs to be separate to force kmodloader to
-		# read the dot11ah modparams.
-		/sbin/kmodloader $dot11ah_module_config_file
 		/sbin/kmodloader $morse_module_config_file
 		# Give time for 15-morse-wifi-re-enable to run, otherwise
 		# if this script finishes very quickly after reinsertion
@@ -644,6 +647,10 @@ drv_morse_setup() {
 	# (since they won't be used).
 	if [ -n "$ifnames" ]; then
 		ifname="${ifnames%% *}"
+
+		if ! morse_cli -i "$ifname" set ack_timeout_adjust "${ack_timeout_adjust:-100}"; then
+			echo "Failed to set ACK timeout adjustment on $ifname" >&2
+		fi
 
 		if [ "$ampdu" = 1 ]; then
 			morse_cli -i $ifname ampdu enable

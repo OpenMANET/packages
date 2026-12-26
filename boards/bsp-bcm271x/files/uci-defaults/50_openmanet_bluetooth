@@ -1,0 +1,33 @@
+#!/bin/sh
+# S10boot applies these defaults before bluetoothd starts at S62.
+# openmanetd controls adapter power and reconnects after operator consent.
+config="${IPKG_INSTROOT}/etc/bluetooth/main.conf"
+[ -f "$config" ] || exit 1
+tmp="$(mktemp "${config}.XXXXXX")" || exit 1
+trap 'rm -f "$tmp"' EXIT
+cp -p "$config" "$tmp" || exit 1
+
+awk '
+function defaults(group) {
+	if (group == "[General]") print "Experimental=true"
+	if (group == "[Policy]") {
+		print "AutoEnable=false"
+		print "ReconnectAttempts=0"
+	}
+}
+/^[[:space:]]*\[/ {
+	group = $0
+	gsub(/^[[:space:]]+|[[:space:]]+$/, "", group)
+	print
+	if (!seen[group]++) defaults(group)
+	next
+}
+group == "[General]" && /^[[:space:]]*Experimental[[:space:]]*=/ { next }
+group == "[Policy]" && /^[[:space:]]*(AutoEnable|ReconnectAttempts)[[:space:]]*=/ { next }
+{ print }
+END {
+	if (!seen["[General]"]) { print "[General]"; defaults("[General]") }
+	if (!seen["[Policy]"]) { print "[Policy]"; defaults("[Policy]") }
+}' "$config" > "$tmp" || exit 1
+cmp -s "$config" "$tmp" && exit 0
+mv -f "$tmp" "$config"

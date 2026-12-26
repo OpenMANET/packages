@@ -4,18 +4,13 @@
 
 # Set OpenMANET WiFi SSID and password if they are still at the OpenWrt defaults.
 setup_openmanet_wifi() {
+    [ ! -f /tmp/openmanet-restored-wireless ] || return 0
     wifi_password="openmanet" || return 1
 
     for radio in 'radio0' 'radio1'
     do
         # Radio doesn't exist.
         uci -q get wireless."$radio" || continue
-
-        # SSID is different from the OpenWrt default!
-        # This means the user has already set it to something else.
-        # In both cases, we don't want to touch anything.
-        # ssid="$(uci -q get wireless.default_${radio}.ssid)"
-        # [ "$ssid" != "OpenWrt" ] && continue
 
         # Set fixed channel
         band=$(uci -q get wireless."$radio".band)

@@ -4,6 +4,8 @@
 # retained when it later creates an AP. UCI defaults run only once and never
 # overwrite an operator's saved channel selection on an existing device.
 
+[ ! -f /tmp/openmanet-restored-wireless ] || exit 0
+
 . /lib/functions.sh
 
 set_2g_default_channel() {

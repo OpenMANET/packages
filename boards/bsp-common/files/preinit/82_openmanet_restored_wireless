@@ -1,0 +1,23 @@
+# Runs after 80_mount_root restores the archive and before board.d / UCI defaults.
+openmanet_check_restored_wireless() {
+	case "$(cat /tmp/sysinfo/board_name)" in
+		bcm2710,*|bcm2711,*) ;;
+		*) return 0 ;;
+	esac
+
+	[ -s /etc/config/wireless ] || return 0
+	if [ -f /sysupgrade.tgz ]; then
+		tar -tzf /sysupgrade.tgz
+	elif [ -f /tmp/sysupgrade.tar ]; then
+		tar -tf /tmp/sysupgrade.tar
+	else
+		return 0
+	fi | grep -Eq '^(\./)?etc/config/wireless$' || return 0
+
+	touch /tmp/openmanet-restored-wireless
+	# This vendor UCI default generates a Wi-Fi key even on a configured radio.
+	# Consume this one-shot script before boot enumerates /etc/uci-defaults.
+	rm -f /etc/uci-defaults/95-morse-wireless-defaults
+}
+
+[ "$INITRAMFS" = 1 ] || boot_hook_add preinit_main openmanet_check_restored_wireless

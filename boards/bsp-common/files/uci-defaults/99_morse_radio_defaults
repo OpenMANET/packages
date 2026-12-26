@@ -3,6 +3,13 @@
 
 . /lib/functions.sh
 
+set_hardware_default() {
+	if [ -f /tmp/openmanet-restored-wireless ] && uci -q get "$1" >/dev/null; then
+		return 0
+	fi
+	uci -q set "$1=$2"
+}
+
 fix_bcf_default() {
 	local config="$1"
 	config_get type "$config" type
@@ -50,24 +57,28 @@ fix_bcf_default() {
 		;;
 	esac
 
-	uci -q set wireless."${config}".channel='42'
-	uci -q set wireless."${config}".enable_mcast_whitelist=0
-	uci -q set wireless."${config}".enable_mcast_rate_control=1
-	uci -q set wireless."${config}".country='US'
-	uci -q set wireless."${config}".enable_ps=0
-	uci -q set wireless."${config}".enable_dynamic_ps_offload=0
-	uci -q set wireless."${config}".enable_twt=0
+	if [ ! -f /tmp/openmanet-restored-wireless ]; then
+		uci -q set wireless."${config}".channel='42'
+		uci -q set wireless."${config}".enable_mcast_whitelist=0
+		uci -q set wireless."${config}".enable_mcast_rate_control=1
+		uci -q set wireless."${config}".country='US'
+		uci -q set wireless."${config}".enable_ps=0
+		uci -q set wireless."${config}".enable_dynamic_ps_offload=0
+		uci -q set wireless."${config}".enable_twt=0
+	fi
 
 	# The mm6108 requires the external-XTAL init sequence and, unlike the
 	# mm8108, cannot auto-detect its BCF. netifd's morse handler rewrites
 	# the driver's modules.d file from UCI, so this must live in UCI or the
 	# rewrite drops it. Keyed off the kmod's modules.d file so it only
 	# applies to images shipping the mm6108 driver.
-	[ -f /etc/modules.d/mm6108 ] && uci -q set wireless."${config}".enable_ext_xtal_init=1
+	if [ -f /etc/modules.d/mm6108 ]; then
+		set_hardware_default "wireless.$config.enable_ext_xtal_init" 1
+	fi
 
-	[ -z "$bcf" ] && return 0
+	[ -n "$bcf" ] || return 0
 
-	uci -q set wireless."${config}".bcf="${bcf}"
+	set_hardware_default "wireless.$config.bcf" "$bcf"
 
 }
 

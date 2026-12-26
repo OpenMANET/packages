@@ -485,7 +485,7 @@ function setupBatmanDeviceOnNetwork(gwMode = 'client', deviceName = 'bat0') {
 	uci.set('network', deviceName, 'orig_interval', '1000');
 	uci.set('network', deviceName, 'bridge_loop_avoidance', '1');
 	uci.set('network', deviceName, 'distributed_arp_table', '1');
-	uci.set('network', deviceName, 'multicast_mode', '1');
+	uci.set('network', deviceName, 'multicast_mode', '0');
 	uci.set('network', deviceName, 'network_coding', '1');
 	uci.set('network', deviceName, 'hop_penalty', '30');
 	uci.set('network', deviceName, 'isolation_mark', '0x00000000/0x00000000');

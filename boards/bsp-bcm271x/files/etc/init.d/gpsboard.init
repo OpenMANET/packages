@@ -1,7 +1,8 @@
 #!/bin/sh /etc/rc.common
 START=21
 
-USE_PROCD=1
+# This boot hook has no procd service. Its GPIO holders outlive the hook
+# and would inherit the procd lock if the hook used the procd wrapper.
 NAME=init-gps-device
 
 # WM1302 Pi HAT + Quectel L76K(B)
@@ -11,18 +12,16 @@ DT_PATH=/proc/device-tree
 HAT_DT_PATH=$DT_PATH/hat
 
 boot() {
-    device=$(get_gpsd_device)
-    if [ $? -ne 0 ] || [ -z "$device" ]; then
-        logger -t "$NAME" "WARNING: GPS device not configured in /etc/config/gpsd"
-        device=""
-    else
-        logger -t "$NAME" "GPS device: $device"
-    fi
-
     local board enabled
     board=$(uci -q get gpsd.core.board)
     enabled=$(uci -q get gpsd.core.enabled)
     [ "$enabled" != "0" ] || return 0
+    device=$(get_gpsd_device)
+    if [ $? -ne 0 ] || [ -z "$device" ]; then
+        logger -t "$NAME" "GPS UART unavailable; GPIO setup skipped"
+        return 0
+    fi
+    logger -t "$NAME" "GPS device: $device"
     # Raven has its own GPIO initialization; other SoCs use their own BSP.
     if ! supported_pi; then
         logger -t "$NAME" "GPS GPIO setup skipped: not a supported non-Raven Raspberry Pi"
@@ -30,6 +29,12 @@ boot() {
     fi
     case "$board" in
         auto|"")
+            # An SDIO radio owns GPIO22-27, so no Seeed GPS can be wired
+            # to GPIO25 beside it, whatever the board or HAT EEPROM says.
+            if sdio_profile; then
+                logger -t "$NAME" "GPS GPIO setup skipped: GPIO${GPIO_RST} is DAT1 of the SDIO radio's bus"
+                return 0
+            fi
             # Supported SPI profiles and non-Raven Pi 4/CM4 carriers assume
             # Seeed wiring even when the HAT has no programmed EEPROM.
             if ! detect_wm1302 && ! spi_profile && ! pi4_or_cm4; then
@@ -38,7 +43,12 @@ boot() {
             fi
             board=wm1302
             ;;
-        wm1302) ;;
+        wm1302)
+            if sdio_profile; then
+                logger -t "$NAME" "ERROR: WM1302 GPS_RST (GPIO${GPIO_RST}) is DAT1 of the SDIO radio's bus; set gpsd.core.board=none"
+                return 1
+            fi
+            ;;
         none)
             logger -t "$NAME" "GPS GPIO initialization disabled (gpsd.core.board=$board)"
             return 0
@@ -48,8 +58,10 @@ boot() {
             return 1
             ;;
     esac
-    [ "$device" = "/dev/ttyAMA0" ] || {
-        logger -t "$NAME" "ERROR: WM1302 requires gpsd.core.device=/dev/ttyAMA0"
+    [ "$device" = "/dev/ttyAMA0" ] ||
+    { [ -x /usr/libexec/openmanet-gps-device ] &&
+      [ "$device" = "$(/usr/libexec/openmanet-gps-device auto)" ]; } || {
+        logger -t "$NAME" "ERROR: WM1302 requires the GPIO14/15 header UART"
         return 1
     }
     logger -t "$NAME" "GPS carrier: $board (Seeed wiring)"
@@ -84,6 +96,18 @@ spi_profile() {
     find "$DT_PATH" -name openmanet,wm6108-reset -print -quit 2>/dev/null | grep -q .
 }
 
+# SDIO profiles run the radio's SDIO bus on GPIO22-27 (ALT3): CLK, CMD and
+# DAT0-3, with GPIO25 as DAT1. Holding GPIO25 low as the GPS reset stalls the
+# bus, and the radio drops off it seconds after its firmware loads.
+sdio_profile() {
+    case "$(board_name)" in
+        bcm2710,mm*-sdio|bcm2711,mm*-sdio|bcm2712,mm*-sdio|morse,*-sdio) return 0;;
+    esac
+    # The mm_wlan overlay puts the radio node under the SDIO host, including
+    # when the radio has not probed yet. A USB or SPI profile does not.
+    find "$DT_PATH" -name 'mm*_sdio@*' -print -quit 2>/dev/null | grep -q .
+}
+
 # EEPROM identity remains sufficient on other supported Raspberry Pi profiles.
 detect_wm1302() {
     local vendor product
@@ -101,7 +125,9 @@ set_gpio_persistent() {
     # -c gpiochip0: specify the chip (GPIOs 0-57 are on gpiochip0)
     # -C: set consumer name for identification in gpioinfo
     # -z: daemonize to keep GPIO state after exit (no & needed)
-    if ! gpioset -c gpiochip0 -C "gps-wm1302" -z "${gpio}=${value}"; then
+    # A daemonized holder must not retain rc.common's procd service lock.
+    # Otherwise even `gpsboard.init enabled` (and sysupgrade backups) block.
+    if ! gpioset -c gpiochip0 -C "gps-wm1302" -z "${gpio}=${value}" 1000>&-; then
         logger -t "$NAME" "ERROR: could not request GPIO${gpio}=${value}"
         return 1
     fi
@@ -132,6 +158,10 @@ release_gpio() {
 get_gpsd_device() {
     local device
     device=$(uci -q get gpsd.core.device)
+    if [ -x /usr/libexec/openmanet-gps-device ]; then
+        /usr/libexec/openmanet-gps-device "$device"
+        return $?
+    fi
     if [ -n "$device" ]; then
         echo "$device"
         return 0

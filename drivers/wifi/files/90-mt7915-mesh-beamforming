@@ -1,0 +1,12 @@
+#!/bin/sh
+# Keep the option with the other settings read by OpenWrt's kmodloader.
+# Preserve existing choices when the package is upgraded.
+if ! grep -Eq '^[[:space:]]*#?[[:space:]]*options[[:space:]]+mt7915e[[:space:]]+([^#]*[[:space:]])?mesh_su_txbf=' /etc/modules.conf; then
+	cat >> /etc/modules.conf <<'CONFIG'
+
+# MT7915 explicit single-user beamforming on mesh links (default off).
+# Uncomment the next line on both peers and reboot to enable.
+# Comment it again and reboot to disable.
+# options mt7915e mesh_su_txbf=1
+CONFIG
+fi
