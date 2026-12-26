@@ -39,8 +39,14 @@ key() {
 
 if [ -x /usr/bin/ucode ]
 then
-	wait_down() { ucode /ht-service/waitkey $PIN down; }
-	wait_up() { ucode /ht-service/waitkey $PIN up "$1"; }
+	# Run the helper in the background and wait for it, so a stop or
+	# restart (SIGTERM from procd) also ends the helper instead of leaving
+	# it polling on its own.
+	wk=""
+	trap '[ -n "$wk" ] && kill $wk 2>/dev/null; exit 0' TERM INT
+	run_waitkey() { ucode /ht-service/waitkey $PIN "$@" & wk=$!; wait $wk; r=$?; wk=""; return $r; }
+	wait_down() { run_waitkey down; }
+	wait_up() { run_waitkey up "$1"; }
 else
 	wait_down() { while [ "$(key)" != "0" ]; do sleep 1; done; }
 	wait_up() { sleep 1; [ "$(key)" = "1" ]; }
