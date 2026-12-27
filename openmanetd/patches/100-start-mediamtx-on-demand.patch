@@ -1,0 +1,196 @@
+From 86dc98ff6a0924c0c8ef61798550ce023c2592fc Mon Sep 17 00:00:00 2001
+From: Codex <codex@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 13:09:31 -0700
+Subject: [PATCH] fix(server): start MediaMTX on demand for SRT transfers
+
+Retry transfer creation after a refused API connection so camera-less nodes can open ingest and relay paths. Let procd manage the service once started.
+---
+ internal/openmanet/server/handlers/video.go   | 55 ++++++++++++++-
+ .../openmanet/server/handlers/video_test.go   | 67 ++++++++++++++++++-
+ 2 files changed, 117 insertions(+), 5 deletions(-)
+
+diff --git a/internal/openmanet/server/handlers/video.go b/internal/openmanet/server/handlers/video.go
+index 236bb333..e8a417f7 100644
+--- a/internal/openmanet/server/handlers/video.go
++++ b/internal/openmanet/server/handlers/video.go
+@@ -23,6 +23,7 @@ import (
+ 	"github.com/digineo/go-uci/v2"
+ 	pb "github.com/openmanet/openmanetd/internal/api/openmanet/video/v1"
+ 	"github.com/openmanet/openmanetd/internal/camera"
++	"golang.org/x/sys/unix"
+ 	"google.golang.org/protobuf/encoding/protojson"
+ 	"google.golang.org/protobuf/types/known/emptypb"
+ )
+@@ -323,7 +324,7 @@ func (s *VideoService) ExecuteVideoTransfer(ctx context.Context, op *pb.ExecuteV
+ 
+ 	var err error
+ 	if op.Action == "open" {
+-		err = openVideoTransfer(ctx, op, name, receipt, base, mediaRequest)
++		err = openVideoTransfer(ctx, op, name, receipt, base, mediaRequest, startMediaMTX)
+ 	} else {
+ 		err = closeVideoTransfer(ctx, name, receipt, base, mediaRequest)
+ 	}
+@@ -335,7 +336,51 @@ func (s *VideoService) ExecuteVideoTransfer(ctx context.Context, op *pb.ExecuteV
+ 	return &pb.ExecuteVideoTransferResponse{Path: name}, nil
+ }
+ 
+-func openVideoTransfer(ctx context.Context, op *pb.ExecuteVideoTransferRequest, name, receipt, base string, request videoRequest) error {
++func startMediaMTX(ctx context.Context) error {
++	const service = "/etc/init.d/mediamtx"
++	if exec.CommandContext(ctx, service, "running").Run() == nil {
++		return nil
++	}
++
++	return exec.CommandContext(ctx, service, "start").Run()
++}
++
++func addVideoTransferPath(ctx context.Context, path string, body []byte, request videoRequest, start func(context.Context) error) error {
++	_, _, err := request(ctx, http.MethodPost, path, body)
++	if !errors.Is(err, unix.ECONNREFUSED) {
++		return err
++	}
++
++	// A refused connection never delivered the POST, so retrying it is safe.
++	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
++	defer cancel()
++
++	if err := start(ctx); err != nil {
++		return connect.NewError(connect.CodeUnavailable, errors.New("could not start MediaMTX. Check the MediaMTX package"))
++	}
++
++	ticker := time.NewTicker(100 * time.Millisecond)
++	defer ticker.Stop()
++
++	for {
++		_, _, err := request(ctx, http.MethodPost, path, body)
++		if !errors.Is(err, unix.ECONNREFUSED) {
++			if errors.Is(err, context.DeadlineExceeded) {
++				return connect.NewError(connect.CodeUnavailable, errors.New("MediaMTX API did not become ready"))
++			}
++
++			return err
++		}
++
++		select {
++		case <-ctx.Done():
++			return connect.NewError(connect.CodeUnavailable, errors.New("MediaMTX API did not become ready"))
++		case <-ticker.C:
++		}
++	}
++}
++
++func openVideoTransfer(ctx context.Context, op *pb.ExecuteVideoTransferRequest, name, receipt, base string, request videoRequest, start func(context.Context) error) error {
+ 	path := map[string]any{"source": "publisher", "overridePublisher": false}
+ 
+ 	if op.Kind == "relay" {
+@@ -348,7 +393,11 @@ func openVideoTransfer(ctx context.Context, op *pb.ExecuteVideoTransferRequest,
+ 	}
+ 
+ 	body, _ := json.Marshal(path)
+-	if _, _, err := request(ctx, "POST", base+"add/"+name, body); err != nil {
++	if err := addVideoTransferPath(ctx, base+"add/"+name, body, request, start); err != nil {
++		if connect.CodeOf(err) == connect.CodeUnavailable {
++			return err
++		}
++
+ 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("could not open the transfer. Check whether the path already exists"))
+ 	}
+ 
+diff --git a/internal/openmanet/server/handlers/video_test.go b/internal/openmanet/server/handlers/video_test.go
+index 4b38362a..1a4153dd 100644
+--- a/internal/openmanet/server/handlers/video_test.go
++++ b/internal/openmanet/server/handlers/video_test.go
+@@ -20,6 +20,7 @@ import (
+ 	"github.com/openmanet/openmanetd/internal/camera"
+ 	"github.com/stretchr/testify/assert"
+ 	"github.com/stretchr/testify/require"
++	"golang.org/x/sys/unix"
+ 	"google.golang.org/protobuf/proto"
+ )
+ 
+@@ -227,7 +228,7 @@ func TestOpenVideoTransferRollsBackAnUnrecordedRelay(t *testing.T) {
+ 		return nil, 200, nil
+ 	}
+ 	op := &pb.ExecuteVideoTransferRequest{Kind: "relay", Source: "srt://radio:8890?latency=120000"}
+-	err := openVideoTransfer(ctx, op, "srt-relay", receipt, "/", request)
++	err := openVideoTransfer(ctx, op, "srt-relay", receipt, "/", request, nil)
+ 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+ 	require.Equal(t, []string{"POST /add/srt-relay", "GET /get/srt-relay", "DELETE /delete/srt-relay"}, calls)
+ 	require.NoFileExists(t, receipt)
+@@ -251,13 +252,75 @@ func TestOpenVideoIngestRecordsOwnership(t *testing.T) {
+ 
+ 		return []byte(config), 200, nil
+ 	}
+-	err := openVideoTransfer(t.Context(), &pb.ExecuteVideoTransferRequest{Kind: "ingest"}, "srt-ingest", receipt, "/", request)
++	err := openVideoTransfer(t.Context(), &pb.ExecuteVideoTransferRequest{Kind: "ingest"}, "srt-ingest", receipt, "/", request, nil)
+ 	require.NoError(t, err)
+ 	data, err := os.ReadFile(receipt)
+ 	require.NoError(t, err)
+ 	require.Equal(t, fmt.Sprintf("%x", sha256.Sum256([]byte(config))), string(data))
+ }
+ 
++func TestOpenVideoTransferStartsMediaMTXOnDemand(t *testing.T) {
++	for _, kind := range []string{"ingest", "relay"} {
++		t.Run(kind, func(t *testing.T) {
++			receipt := filepath.Join(t.TempDir(), "receipt")
++			name := "srt-" + kind
++			attempts := 0
++
++			var events []string
++
++			request := func(_ context.Context, method, path string, body []byte) ([]byte, int, error) {
++				events = append(events, method)
++				if method == http.MethodGet {
++					require.Equal(t, "/get/"+name, path)
++
++					return []byte(`{"source":"publisher"}`), http.StatusOK, nil
++				}
++
++				require.Equal(t, "/add/"+name, path)
++
++				if kind == "ingest" {
++					require.JSONEq(t, `{"source":"publisher","overridePublisher":false}`, string(body))
++				} else {
++					require.JSONEq(t, `{"source":"srt://radio:8890","sourceOnDemand":true}`, string(body))
++				}
++
++				attempts++
++				if attempts <= 2 {
++					return nil, 0, fmt.Errorf("dial MediaMTX: %w", unix.ECONNREFUSED)
++				}
++
++				return nil, http.StatusOK, nil
++			}
++			start := func(context.Context) error {
++				events = append(events, "start")
++
++				return nil
++			}
++
++			op := &pb.ExecuteVideoTransferRequest{Kind: kind, Source: "srt://radio:8890"}
++			require.NoError(t, openVideoTransfer(t.Context(), op, name, receipt, "/", request, start))
++			require.Equal(t, []string{"POST", "start", "POST", "POST", "GET"}, events)
++			require.FileExists(t, receipt)
++		})
++	}
++}
++
++func TestOpenVideoTransferReportsMediaMTXStartFailure(t *testing.T) {
++	receipt := filepath.Join(t.TempDir(), "receipt")
++	request := func(_ context.Context, method, path string, _ []byte) ([]byte, int, error) {
++		require.Equal(t, http.MethodPost, method)
++		require.Equal(t, "/add/srt-ingest", path)
++
++		return nil, 0, unix.ECONNREFUSED
++	}
++	start := func(context.Context) error { return os.ErrNotExist }
++	op := &pb.ExecuteVideoTransferRequest{Kind: "ingest"}
++	err := openVideoTransfer(t.Context(), op, "srt-ingest", receipt, "/", request, start)
++	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
++	require.ErrorContains(t, err, "could not start MediaMTX")
++	require.NoFileExists(t, receipt)
++}
++
+ func TestVideoStatusReportsOnlyFreshTelemetry(t *testing.T) {
+ 	dir := t.TempDir()
+ 	push, adaptive := filepath.Join(dir, "push"), filepath.Join(dir, "adaptive")

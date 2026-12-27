@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanetd
 
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 # APK needs a numeric version, so openmanetd is pinned to a commit of main.
 # With PKG_VERSION unset, include/download.mk makes it <date>~<commit>.
