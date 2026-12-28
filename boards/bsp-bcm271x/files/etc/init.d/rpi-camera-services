@@ -96,8 +96,8 @@ sync_camera_services() {
 
 	if ! camera_present; then
 		stop_managed_service camera-onvif-server
-		stop_managed_service mediamtx
-		log "no libcamera-compatible camera detected; leaving camera services stopped"
+		# openmanetd can start MediaMTX for SRT transfers without a camera.
+		log "no libcamera-compatible camera detected; leaving camera-onvif-server stopped"
 		return 0
 	fi
 
