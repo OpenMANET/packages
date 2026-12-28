@@ -7,20 +7,9 @@ PKG_RELEASE:=1
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/OpenMANET/openmanetd.git
 
-# Firmware setup resolves main once so every make invocation uses the same
-# commit and OpenWrt names the APK and source archive after that snapshot.
--include $(TOPDIR)/.openmanetd-source.mk
-ifneq ($(OPENMANETD_BUILD_COMMIT),)
-  PKG_SOURCE_DATE:=$(OPENMANETD_BUILD_DATE)
-  PKG_SOURCE_VERSION:=$(OPENMANETD_BUILD_COMMIT)
-  # Fetch the resolved Git commit directly without using a source mirror.
-  PKG_MIRROR_HASH:=x
-else
-  # Standalone feed and SDK builds use a pinned source by default.
-  PKG_SOURCE_DATE:=2026-12-20
-  PKG_SOURCE_VERSION:=0ef9c17ae5fc2ba3c54844423c79aa43052e7abc
-  PKG_MIRROR_HASH:=652518247986db32067bce390bbdf36232b2b48ff0ff64d47d5f75a74450323f
-endif
+PKG_SOURCE_VERSION:=main
+PKG_VERSION:=$(shell date -u +%Y.%m.%d)
+PKG_MIRROR_HASH:=x
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Corey Wagehoft
@@ -33,8 +22,7 @@ GO_PKG:=github.com/openmanet/openmanetd
 # Ship only the daemon, not developer tools under scripts/.
 GO_PKG_BUILD_PKG:=$(GO_PKG)
 GO_PKG_LDFLAGS:=-s -w
-# Deferred: include/download.mk sets PKG_VERSION inside package.mk.
-GO_PKG_LDFLAGS_X=github.com/openmanet/openmanetd/cmd.version=$(PKG_VERSION)
+GO_PKG_LDFLAGS_X:=github.com/openmanet/openmanetd/cmd.version=$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
 include ../lang/golang/golang-package.mk
