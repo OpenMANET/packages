@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bsp-nanopi-r5c
-PKG_RELEASE=1
+PKG_RELEASE=2
 PKG_VERSION:=1.0
 
 PKG_LICENSE:=GPLv2
@@ -17,7 +17,7 @@ define Package/bsp-nanopi-r5c
 	CATEGORY:=OpenMANET
 	SUBMENU:=Boards
 	TITLE:=OpenMANET NanoPi R5C board support package
-	DEPENDS:=+bsp-common
+	DEPENDS:=+bsp-common +bluez-alsa
 endef
 
 define Package/bsp-nanopi-r5c/description
@@ -35,6 +35,9 @@ define Package/bsp-nanopi-r5c/install
 
 	$(INSTALL_DIR) $(1)/etc/sysctl.d/
 	$(INSTALL_DATA) ./files/etc/sysctl.d/* $(1)/etc/sysctl.d/
+
+	$(INSTALL_DIR) $(1)/etc/uci-defaults/
+	$(CP) ./files/uci-defaults/* $(1)/etc/uci-defaults/
 endef
 
 $(eval $(call BuildPackage,bsp-nanopi-r5c))
