@@ -1,4 +1,5 @@
 logLevel: info
+openmanetFrontendHostPort: '0.0.0.0:80'
 gnss:
   enable: true
   sendAsExternalGNSSSource:
@@ -28,7 +29,3 @@ comms:
 setup:
     enabled: true
     complete: false
-# Authentication settings for the OpenMANET daemon. If authentication is enabled, users will need to provide valid credentials to access the daemon's features and services.
-# Auth is disabled by default for the setup wizard to work.  Once setup is complete auth is enabled by default.
-auth:
-    enable: false

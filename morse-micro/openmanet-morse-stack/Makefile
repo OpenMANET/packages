@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openmanet-morse-stack
 PKG_VERSION:=1.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 PKG_LICENSE:=Apache-2.0
 
 include $(INCLUDE_DIR)/package.mk
@@ -21,10 +21,6 @@ define Package/openmanet-morse-stack
   # NOTE: wpa_event_listener is deliberately absent - it does not exist at
   # the morse feed revision pinned in feeds.conf.default. Re-add it when
   # the feed pin is bumped to a revision that provides it.
-  # rpcd is listed directly because morse-mode's +rpcd-mod-ucode gives
-  # morse-mode, and every package that selects it, a plain "depends on
-  # rpcd". Without a direct select that closes a Kconfig loop through
-  # luci-base, and the LuCI packages below come out unset.
   DEPENDS:= \
 	+netifd-morse \
 	+morse-mode \
@@ -42,18 +38,12 @@ define Package/openmanet-morse-stack
 	+morse-leds \
 	+openmanet_mesh11sd \
 	+morse-board-config \
-	+morse-board-config-hotplug-model \
-	+luci-lib-morseui \
-	+luci-lib-vivagraphjs \
-	+luci-app-morseconfig \
-	+luci-app-ekhwizards \
-	+luci-mod-home \
-	+luci-theme-openmanetargon
+	+morse-board-config-hotplug-model
 endef
 
 define Package/openmanet-morse-stack/description
- Meta-package selecting the complete radio-agnostic Morse Micro HaLow
- userspace and LuCI stack used on all OpenMANET boards. Enabled once in
+ Meta-package selecting the radio-agnostic Morse Micro HaLow
+ userspace used on OpenMANET boards. Enabled once in
  boards/common/openmanet_diffconfig via
  CONFIG_PACKAGE_openmanet-morse-stack=y.
 endef
