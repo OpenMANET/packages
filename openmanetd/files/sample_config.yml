@@ -1,4 +1,8 @@
 logLevel: info
+openmanetFrontendHostPort: '0.0.0.0:80'
+setup:
+  enabled: true
+  complete: false
 gnss:
   enable: true
   sendAsExternalGNSSSource:
